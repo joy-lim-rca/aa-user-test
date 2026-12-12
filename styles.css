@@ -514,7 +514,6 @@ textarea.a-input { min-height: 96px; resize: vertical; line-height: 1.4; }
 .rc[aria-checked="true"] .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #111; }
 
 /* question bottom sheet: inside the phone, over the dimmed + blurred app */
-.stage.sheet-open .scn-btn { visibility: hidden; }
 .psheet-scrim {
   position: absolute; inset: 0; z-index: 20;
   background: rgba(0, 8, 28, .55);
@@ -615,3 +614,87 @@ html:is([lang="ko"], [lang="zh-Hans"]) :is(.eyebrow, .topline, .psheet-label, .f
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- v6b: paired-comparison screens ---------- */
+.muted-note { font-size: 15px; color: var(--muted); }
+.a-hint { margin: 18px 0 10px; font-size: 14.5px; color: var(--aa-text); }
+.a-fine { margin: 10px 0 0; font-size: 13px; color: var(--aa-text-3); }
+.a-h2.tight { margin-top: 18px; }
+.eta-box { border: 1.5px solid var(--aa-text); border-radius: 8px; padding: 12px 14px; margin: 4px 0 0; }
+.eta-box b { display: block; font-family: var(--font-app-head); font-weight: 800; font-size: 18px; }
+.eta-box span { display: block; margin-top: 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.done-msg { height: 100%; min-height: 55vh; display: grid; place-items: center; text-align: center; padding: 0 12px; }
+.done-msg .a-h1 { font-size: 24px; margin: 0; }
+
+/* F4 · A — a plain messages screen */
+.msg-app { background: #fff; }
+.msg-top { flex: none; background: #F5F5F7; border-bottom: 1px solid #D9D9DE; padding: 0 12px 6px; }
+.msg-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 2px; }
+.msg-chev { position: absolute; left: 4px; top: 4px; color: #0A84FF; font-size: 34px; line-height: 1; }
+.msg-avatar { width: 38px; height: 38px; border-radius: 50%; background: #C4C4CA; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 18px; }
+.msg-name { font-size: 11.5px; color: #333; }
+.msg-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.msg-time { text-align: center; font-size: 11.5px; color: #8E8E93; margin: 14px 0 0; }
+.bubble { max-width: 78%; padding: 8px 13px; border-radius: 18px; font-size: 16px; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.out { align-self: flex-end; background: #0A84FF; color: #fff; border-bottom-right-radius: 5px; }
+.msg-bar { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px 12px; background: #fff; }
+.msg-in { flex: 1; resize: none; border: 1px solid #C7C7CC; border-radius: 19px; padding: 8px 14px; font: inherit; font-size: 16px; line-height: 1.3; min-height: 38px; max-height: 110px; background: #fff; color: #111; }
+.msg-in:focus { outline: none; border-color: #0A84FF; }
+.msg-in:disabled { background: #fff; }
+.msg-send { flex: none; width: 34px; height: 34px; margin-bottom: 2px; border-radius: 50%; border: 0; background: #0A84FF; color: #fff; display: grid; place-items: center; }
+.msg-send[disabled] { background: #C7C7CC; }
+
+/* F4 · B — share your rescue */
+.contact { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; margin: 0 0 10px; border: 1.5px solid #8A8A8A; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.contact .av { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--aa-teal); color: var(--aa-teal); display: grid; place-items: center; font-weight: 700; }
+.contact .nm { display: block; font-family: var(--font-app-head); font-weight: 700; font-size: 15px; }
+.contact .sb { display: block; font-size: 13px; color: var(--aa-text-2); }
+.contact .ck { margin-left: auto; flex: none; width: 26px; height: 26px; border: 2px solid #8A8A8A; border-radius: 3px; display: grid; place-items: center; font-weight: 700; }
+.contact[aria-pressed="true"] { border-color: var(--aa-teal); background: #F2F9FA; }
+.contact[aria-pressed="true"] .ck { background: var(--aa-teal); border-color: var(--aa-teal); color: #fff; }
+.add-new { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 1.5px dashed var(--aa-teal); border-radius: 8px; background: #fff; color: var(--aa-teal); font-family: var(--font-app-head); font-weight: 700; font-size: 15px; text-align: left; }
+.add-new small { margin-left: auto; font-weight: 400; font-size: 12px; font-family: var(--font-app-body); }
+.bullets { margin: 6px 0 16px; padding: 0 0 0 4px; list-style: none; display: grid; gap: 6px; font-size: 14.5px; }
+.bullets li::before { content: "•"; color: var(--aa-teal); margin-right: 8px; }
+.control-box { background: #E6F4F4; border-radius: 6px; padding: 14px; margin: 0 0 8px; }
+.control-box b { display: block; margin-bottom: 6px; font-family: var(--font-app-head); font-weight: 800; }
+.control-box p { margin: 0; font-size: 14px; }
+
+/* F5 · A — plain tracking screen */
+.a-map { border-radius: 8px 8px 0 0; overflow: hidden; }
+.a-map svg { display: block; width: 100%; height: auto; }
+.eta-card { position: relative; margin: -36px 8px 0; padding: 16px 12px; border-radius: 14px; background: var(--aa-navy); color: #fff; text-align: center; font-family: var(--font-app-head); }
+.eta-card p { margin: 0; font-weight: 800; font-size: 19px; }
+.eta-card .t { margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.time-chip { flex: none; margin-top: 1px; padding: 2px 6px; border-radius: 4px; background: var(--aa-navy); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--aa-teal); font-weight: 700; font-size: 12.5px; }
+.live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #C21B6E; }
+
+/* debrief: which version was the redesign */
+.redesign-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 0; }
+.redesign-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.redesign-list .v { color: var(--accent); white-space: nowrap; font-weight: 600; }
+
+/* preference page: radio cards on the dark page */
+.page .rc-list { margin-top: 18px; }
+.page .rc { background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--text); }
+.page .rc:hover { border-color: var(--text); }
+.page .rc .dot { border-color: var(--faint); }
+.page .rc[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.page .rc[aria-checked="true"] .dot { border-color: var(--accent); }
+.page .rc[aria-checked="true"] .dot::after { background: var(--accent); }
+.scn-block { margin: 6px 0 4px; }
+.scn-k { margin: 16px 0 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.scenario .scn-k { margin-top: 10px; }
+
+/* gated buttons: dimmed, but tappable so they can explain what is missing */
+.btn[data-require][aria-disabled="true"], .btn[data-require-any][aria-disabled="true"] { pointer-events: auto; }
+.a-btn[aria-disabled="true"] { background: var(--aa-teal-soft); }
+.psheet-left { margin: 0 0 8px; text-align: center; font-size: 13.5px; color: #8A4B00; font-weight: 600; }
+.psheet-left.done { color: #1F7A3E; }
+/* 'look at the screen again' as an obvious button */
+.psheet-toggle-t { padding: 7px 16px; border: 1.5px solid #111; border-radius: 999px; background: #fff; color: #111; font-weight: 600; font-size: 14px; }
+.psheet.lowered .psheet-toggle-t[data-when="lowered"] { background: #111; color: #fff; }
+.dock .btn[disabled] { opacity: .55; }
+/* while the questions are open, show reminders at the top so they don't cover the answers */
+body:has(.stage.sheet-open) #toast { bottom: auto; top: 76px; }

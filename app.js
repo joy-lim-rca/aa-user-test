@@ -1,36 +1,33 @@
 /* =====================================================================
-   Living Care Case — remote user test (brief v4)
+   Living Care Case — remote user test (v6b: paired comparison, as-is vs redesign)
    RCA MA Service Design · Group 5 · with the AA
    ---------------------------------------------------------------------
    1) Paste your Google Form details into form-config.js (FORM_CONFIG).
-   2) URL flags:  ?debug=1   ?reset=1
+   2) URL flags:  ?debug=1   ?reset=1   ?lang=ko|zh|en
    ===================================================================== */
 
 /* ---------- 1. STORY CONSTANTS ---------- */
 const STORY = {
-  date: 'Tue 8 Dec',
-  factStrip: 'Tue 14:05 · Battery 40% · Call 14:30–15:30',
-  reportClock: '14:05',
-  choiceClock: '14:07',
-  asapEta: '15:10',
-  waitPre: '15 minutes later…',
-  waitClock: '14:30',
-  nextUpdate1: '14:30',
-  moveClock: '15:00',
-  moveMsg: 'There were urgent breakdowns nearby.',
-  nextUpdate2: '15:15',
-  shiftMinutes: 30,
-  plantedLocation: 'Riverside Retail Park, Row A',
-  minWaitSeconds: 5,
-  minMovedSeconds: 5,
-  scenarioStartSeconds: 10,
-  interMs: 2000,
+  appClock: '14:15',
+  asapEta: '15:10',                                   // F3, version A
+  plantedLocation: 'Riverside Retail Park, Row A',    // F2, version B (the scenario says Row B)
+  f5: {
+    date: 'Mon 7 Dec',
+    clock: '14:15', clockAfter: '14:20',
+    aEta: '15:10', aEtaAfter: '15:40',
+    bWin: '14:50–15:20', bWinAfter: '15:20–15:50',
+    nextBefore: '14:30', nextAfter: '14:50',
+  },
+  preSheetSeconds: 4,      // F5: how long they look at the first state before the first question
+  changeAfterSeconds: 8,   // F5: seconds after that question until the time changes
+  afterChangeSeconds: 3,   // F5: how long the changed screen is shown before its questions
+  doneScreenMs: 2500,      // F2 version A: "Your report has been completed!"
+  sentScreenMs: 1500,      // F4 version A: how long the sent message stays visible
   tipMs: 4000,
 };
-const SLOTS = ['16:00–17:00', '17:00–18:00', '18:00–19:00'];
 const MAX_TEXT = 300;
-const MAX_URL = 6000;
-const STORE_KEY = 'aa-living-care-test-v7';
+const MAX_URL = 1800;
+const STORE_KEY = 'aa-living-care-test-v8';
 const TIP = 'Tip: tap Scenario any time.';
 
 /* ---------- LANGUAGE ---------- */
@@ -47,17 +44,6 @@ function applyLang() {
   document.documentElement.lang = HTML_LANG[S.lang] || 'en-GB';
   document.title = L('Living Care Case · User Test');
 }
-// Report texts are pre-filled in the participant's language.
-function setReportTexts() {
-  S.report.description = L('A warning light came on, then the engine cut out.');
-  S.report.sum = {
-    location: L(STORY.plantedLocation),
-    situation: L('Safe · Waiting in the car park · Phone battery low'),
-    car: 'White MG HS · AB12 CDE',
-    problem: L('A warning light came on, then the engine cut out. It won\'t start now.'),
-  };
-}
-
 /* ---------- 2. URL FLAGS ---------- */
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
@@ -81,54 +67,33 @@ function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = buf[i] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const REASONS = ['Urgent cases came in nearby', 'The patrol had a problem', 'My report was incomplete', 'I don\'t know'];
 function detectDevice() {
   const ua = navigator.userAgent || '';
   if (/iPhone|iPod|Android.+Mobile|Mobile Safari|Windows Phone/i.test(ua)) return 'mobile';
   if (/iPad|Android/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua))) return 'tablet';
   return 'desktop';
 }
-const REPORT_STEPS = ['r1', 'r2', 'r4', 'r5', 'r6']; // r3 (safety question) was removed
+const FNS = ['f1', 'f2', 'f3', 'f4', 'f5'];
 function freshState() {
+  const r = {};
+  FNS.forEach(k => { r[k] = { A: {}, B: {}, pref: '' }; });   // A = as-is, B = ours (never shown to the participant)
   return {
-    v: 7,
+    v: 8,
     lang: null,
     pid: null,
     device: detectDevice(),
     screen: 'lang',
     dir: 1,
     consent: false,
+    // 'AB' = version A (as-is) is Version 1, 'BA' = version B is Version 1. Random per participant, per function.
+    order: Object.fromEntries(FNS.map(k => [k, shuffle(['A', 'B']).join('')])),
     about: { drive: '', brokenDown: '', age: '' },
-    report: {
-      problem: '',
-      description: 'A warning light came on, then the engine cut out.',
-      firstName: 'Emma', lastName: 'Clarke', phone: '+44 7700 900123',
-      more: '',
-      sum: {
-        location: STORY.plantedLocation,
-        situation: 'Safe · Waiting in the car park · Phone battery low',
-        car: 'White MG HS · AB12 CDE',
-        problem: 'A warning light came on, then the engine cut out. It won\'t start now.',
-      },
-      editing: '',
-    },
-    timing: { enterAbs: null },
-    h1: {
-      startAbs: null, endAbs: null, total: null,
-      steps: { r1: 0, r2: 0, r4: 0, r5: 0, r6: 0 },
-      openedDuringReport: false, addedDuringReport: [],
-      whileWaitingOpened: false, addedWhileWaiting: [], pending: [],
-      effort: null, expectedEffect: '',
-    },
-    h2: { final: null, fixed: null, changeTaps: 0, locationTaps: 0, noticed: '' },
+    report: { firstName: 'Emma', lastName: 'Clarke', phone: '+44 7700 900123', sum: { location: null, situation: null, car: null, problem: null }, editing: '' },
+    r,
     scen: { opens: [] },
-    h3: { slot: '', decideSecs: 0, confidence: null },
-    h4: {
-      wait: { do: '' },
-      moved: { reason: '', do: '', acceptable: null },
-    },
-    reasonOrder: shuffle(REASONS.slice(0, 3)),
     wrap: { change: '' },
+    t0: null, tEnd: null,
+    peeks: {},
     seen: {},
   };
 }
@@ -137,7 +102,7 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return s && s.v === 7 ? s : null;
+    return s && s.v === 8 ? s : null;
   } catch (e) { return null; }
 }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
@@ -153,22 +118,19 @@ const nowAbs = () => performance.timeOrigin + performance.now();
 const secs = ms => Math.round(ms / 100) / 10;
 
 /* ---------- 4. FLOW ---------- */
-const FLOW = [
-  'lang',
-  'o1', 'o2', 'o3', 'o4', 'o5',
-  'about',
-  'sA', 'sB', 'sC',
-  'r1', 'r2', 'r4', 'r5', 'r6', 'q1',
-  't2', 'q2',
-  'i1', 'wait', 'q5a', 'i2', 'moved', 'q5b',
-  'wrap', 'debrief',
-];
-const SIDE = ['add', 'done'];
+// Per function k (f1…f5): scenario → Version 1 → questions → Version 2 → questions → preference.
+const FLOW = ['lang', 'o1', 'o2', 'o3', 'o3b', 'o4', 'o5', 'about'];
+FNS.forEach(k => FLOW.push(k + 's', k + 'v1', k + 'q1', k + 'v2', k + 'q2'));
+FLOW.push('wrap', 'debrief');
 function next() { const i = FLOW.indexOf(S.screen); go(FLOW[Math.min(i + 1, FLOW.length - 1)], 1); }
 function prev() { const i = FLOW.indexOf(S.screen); if (i > 0) go(FLOW[i - 1], -1); }
-
-// names used in the Scenario-open log (field 12)
-const SCREEN_NAMES = { r1: 'step1', r2: 'step2', r4: 'step3', r5: 'step4', r6: 'summary', t2: 'time-choice', wait: 'waiting', add: 'add-details', moved: 'slot-moved' };
+const fnOf = id => { const m = /^(f[1-5])/.exec(id || ''); return m ? m[1] : null; };
+const fnNum = k => Number(k[1]);
+// {k, n, v} for a version or question screen: function, 1|2, and which design (A/B) is shown
+function verOf(id) {
+  const m = /^(f[1-5])[vq]([12])$/.exec(id || '');
+  return m ? { k: m[1], n: Number(m[2]), v: S.order[m[1]][Number(m[2]) - 1] } : null;
+}
 
 /* ---------- 5. SMALL HELPERS ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -186,23 +148,6 @@ function toast(msg, ms = 2200, dismissible = false) {
   clearTimeout(toast._t); toast._t = setTimeout(hideToast, ms);
 }
 function hideToast() { clearTimeout(toast._t); toastEl.classList.remove('show'); }
-
-function shiftTime(hhmm, mins) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const t = h * 60 + m + mins;
-  return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-}
-// ASAP → "Around 15:10"; a later slot → that slot. Moved = +30 minutes.
-function arrivalWindow(moved) {
-  const add = moved ? STORY.shiftMinutes : 0;
-  if (!S.h3.slot || S.h3.slot === 'ASAP') return L('Around {t}', { t: shiftTime(STORY.asapEta, add) });
-  const [a, b] = S.h3.slot.split('–');
-  return `${shiftTime(a, add)}–${shiftTime(b, add)}`;
-}
-function movedPhrase() {
-  if (!S.h3.slot || S.h3.slot === 'ASAP') return L('around {t}', { t: shiftTime(STORY.asapEta, STORY.shiftMinutes) });
-  return arrivalWindow(true);
-}
 
 /* ---------- 6. ICONS ---------- */
 const I = {
@@ -246,10 +191,9 @@ const DETAIL_ITEMS = [
   { id: 'Record a sound', icon: I.wave, s: 'Any unusual sounds from your vehicle' },
   { id: 'Video', icon: I.video, s: 'Show us what\'s happening' },
 ];
-const WAIT_ITEMS = DETAIL_ITEMS.map(d => (d.id === 'Record a sound' ? { ...d, id: 'Record sound' } : d));
 
 /* ---------- 7. SHARED UI PIECES ---------- */
-const STAGES = ['intro', 'about', 'scenario', 'T1', 'T2', 'T3', 'wrap', 'debrief'];
+const STAGES = ['intro', 'about', 'f1', 'f2', 'f3', 'f4', 'f5', 'wrap', 'debrief'];
 function topline(stage) {
   const idx = STAGES.indexOf(stage);
   return `<div class="topline"><span>${L('RCA × AA · User test')}</span><span class="dots" aria-hidden="true">${STAGES.map((p, i) => `<i class="${i <= idx ? 'on' : ''}"></i>`).join('')}</span></div>`;
@@ -276,19 +220,19 @@ function choiceQ(key, question, options) {
       return `<button type="button" class="rc" role="radio" data-act="pick" data-key="${key}" data-val="${esc(val)}" aria-checked="${cur === val}" aria-pressed="${cur === val}"><span class="dot" aria-hidden="true"></span><span>${esc(L(label))}</span></button>`;
     }).join('')}</div></fieldset>`;
 }
-function textQ(key, label, { optional = false, rows = 3, placeholder = '' } = {}) {
+function textQ(key, label, { optional = false, rows = 3, placeholder = '', max = MAX_TEXT } = {}) {
   const id = 'f-' + key.replace(/\./g, '-');
   const val = getPath(key) || '';
   return `<div class="q"><label class="q-label" for="${id}">${esc(L(label))}${optional ? `<span class="hint">${L('Optional')}</span>` : ''}</label>
-    <textarea class="field" id="${id}" rows="${rows}" maxlength="${MAX_TEXT}" data-bind="${key}" placeholder="${esc(placeholder)}">${esc(val)}</textarea>
-    <span class="counter" data-counter="${key}">${val.length}/${MAX_TEXT}</span></div>`;
+    <textarea class="field" id="${id}" rows="${rows}" maxlength="${max}" data-bind="${key}" placeholder="${esc(placeholder)}">${esc(val)}</textarea>
+    <span class="counter" data-counter="${key}">${val.length}/${max}</span></div>`;
 }
 function primary(label, act, { require = '', extra = '' } = {}) {
   return `<button type="button" class="btn btn-primary" data-act="${act}" ${require ? `data-require="${require}"` : ''} ${extra}>${L(label)} ${I.arrow}</button>`;
 }
 
 /* app chrome */
-function appShell(body, { clock = STORY.reportClock, foot = '', back = false } = {}) {
+function appShell(body, { clock = STORY.appClock, foot = '', back = false } = {}) {
   return `<div class="app" role="region" aria-label="AA app prototype">
     <div class="app-top"><div class="app-status"><span>${clock}</span>${I.status}</div><span class="aa-logo" aria-label="AA">AA</span></div>
     <div class="app-body" id="app-body">${back ? `<button type="button" class="back-link" data-act="app-back">${I.back} ${L('Back')}</button>` : ''}${body}</div>
@@ -297,16 +241,12 @@ function appShell(body, { clock = STORY.reportClock, foot = '', back = false } =
 }
 function taskStage(task, appHtml, dock = '') {
   return `<div class="stage">
-    <div class="taskbar"><div class="task-name"><b>${L(task.kicker)}</b>${L(task.title)}</div>
+    <div class="taskbar"><div class="task-name"><b>${task.kicker}</b>${task.title}</div>
       <button type="button" class="scn-btn" data-act="scenario" aria-label="${esc(L('Open the scenario'))}">${I.scenario} ${L('Scenario')}</button></div>
-    <p class="factstrip">${esc(L(STORY.factStrip))}</p>
     <div class="phone">${appHtml}</div>
     ${dock}
   </div>`;
 }
-const TASK1 = { kicker: 'Part 1 of 3', title: 'Report a breakdown' };
-const TASK2 = { kicker: 'Part 2 of 3', title: 'Choose a time for help' };
-const TASK3 = { kicker: 'Part 3 of 3', title: 'Wait for the patrol' };
 
 /* ---------- 8. WRAPPER SLIDES ---------- */
 const SCREENS = {};
@@ -340,7 +280,7 @@ SCREENS.o1 = () => slide({
     <h1 class="h2">${L('Hello!')}</h1>
     <p class="slide-text">${L('We are service design students at the Royal College of Art. There are no right or wrong answers, and honest criticism is the most helpful thing you can give us.')}</p>
     <div class="panel consent"><p class="panel-label">${L('Consent')}</p>
-      <p>${L('This is a student project at the Royal College of Art, working with the AA. We\'re testing an app prototype, not you. It takes about 12 minutes. We don\'t collect your name, email or contact details. Your anonymous answers may appear in our presentation. You can stop at any time by closing this page. Do you agree to take part?')}</p></div>`,
+      <p>${L('This is a student project at the Royal College of Art, working with the AA. We\'re testing an app prototype, not you. It takes about 15 minutes. We don\'t collect your name, email or contact details. Your anonymous answers may appear in our presentation. You can stop at any time by closing this page. Do you agree to take part?')}</p></div>`,
   nextBtn: S.consent
     ? `<button type="button" class="btn btn-primary" data-act="next" data-swipe="next">${L('Next')} ${I.arrow}</button>`
     : `<button type="button" class="btn btn-primary" data-act="agree">${L('I agree')} ${I.arrow}</button>`,
@@ -360,16 +300,24 @@ SCREENS.o2 = () => slide({
 });
 
 SCREENS.o3 = () => slide({
-  stage: 'intro', group: [3, 5],
+  stage: 'intro', group: [3, 6],
   body: `<h1 class="h2">${L('What you will do')}</h1>
-    <p class="slide-text">${L('You will use a prototype of an AA app in three short parts:')}</p>
-    <ol class="parts"><li><span class="n">1</span>${L('report a breakdown')}</li><li><span class="n">2</span>${L('choose a time for help')}</li><li><span class="n">3</span>${L('wait for the patrol')}</li></ol>
-    <p class="slide-text">${L('We will ask a few quick questions after each part.')}</p>
-    <p class="slide-text">${L('Answer from how you would really feel. If you are not sure, tell us. That helps too.')}</p>`,
+    <p class="slide-text">${L('You will try 5 short tasks in a prototype of an AA app:')}</p>
+    <ol class="parts"><li><span class="n">1</span>${L('report a breakdown')}</li><li><span class="n">2</span>${L('send your report')}</li><li><span class="n">3</span>${L('arrange when help comes')}</li><li><span class="n">4</span>${L('tell someone you trust')}</li><li><span class="n">5</span>${L('wait for the patrol')}</li></ol>
+    <p class="slide-text">${L('Every task has two versions. You try both, one after the other, and answer a few quick questions after each.')}</p>`,
+});
+
+SCREENS.o3b = () => slide({
+  stage: 'intro', group: [4, 6],
+  body: `<div class="ill-row">${tile(ILL.tap)}</div>
+    <h1 class="h2">${L('Spot the difference')}</h1>
+    <p class="slide-text">${L('The two versions of a task look alike, but they are not the same. As you use each one, notice:')}</p>
+    <ol class="parts"><li><span class="n">1</span>${L('what you see on the screen')}</li><li><span class="n">2</span>${L('what the app asks you to do')}</li><li><span class="n">3</span>${L('how it feels to use')}</li></ol>
+    <p class="slide-text">${L('There is no right answer. Just answer honestly from how it felt.')}</p>`,
 });
 
 SCREENS.o4 = () => slide({
-  stage: 'intro', group: [4, 5],
+  stage: 'intro', group: [5, 6],
   body: `<div class="ill-row">${tile(ILL.tap)}</div>
     <h1 class="h2">${L('It is a prototype')}</h1>
     <p class="slide-text">${L('Some buttons will not work. Cameras and location are not used. If you tap something and nothing happens, that is expected.')}</p>`,
@@ -384,7 +332,7 @@ function emmaCard() {
     </dl></div>`;
 }
 SCREENS.o5 = () => slide({
-  stage: 'intro', group: [5, 5],
+  stage: 'intro', group: [6, 6],
   body: `<h1 class="h2">${L('You play Emma')}</h1>
     <p class="slide-text">${L('In this test you play <strong>Emma Clarke</strong>. Some details are filled in for you. Imagine yourself in her situation.')}</p>
     ${emmaCard()}`,
@@ -393,7 +341,7 @@ SCREENS.o5 = () => slide({
 /* About you */
 SCREENS.about = () => `<main class="page ${S.dir < 0 ? 'from-left' : 'from-right'}">
   ${topline('about')}
-  <p class="eyebrow">${L('About you · 4 quick questions')}</p>
+  <p class="eyebrow">${L('About you · 3 quick questions')}</p>
   <h1 class="h2">${L('A little <em>about you</em>')}</h1>
   <fieldset class="q"><legend>${L('How often do you drive?')}</legend>${pills('about.drive', ['Weekly', 'Monthly', 'Rarely', 'Never'])}</fieldset>
   <fieldset class="q"><legend>${L('Have you ever had a car breakdown, in any country?')}</legend>${pills('about.brokenDown', ['Yes', 'No'])}</fieldset>
@@ -405,37 +353,40 @@ SCREENS.about = () => `<main class="page ${S.dir < 0 ? 'from-left' : 'from-right
   </div>
 </main>`;
 
-/* Scenario slides */
+/* Scenario pages: one per function, shown before Version 1 and reopened by the yellow Scenario button */
 const SCN = {
-  a: `It's Tuesday, <strong>14:05</strong>. You came to a retail park car park in town to go shopping, and you parked in Row B. When you come back to your car, a warning light comes on, then the engine cuts out. <strong>It won't start now.</strong>`,
-  b: `You are <strong>safe</strong>: off the road, in a busy car park. It's cold and getting dark early. Your phone battery is <strong>40%</strong>. You have a <strong>client video call from 14:30 to 15:30</strong> that you can take from your phone, or move if you need to.`,
-  c: `<strong>Use the AA app to get help.</strong> You can reopen this story at any time with the yellow <strong>Scenario</strong> button at the top right. Take a moment to read it.`,
+  f1: ["You're in an underground car park. Your car has stopped and smoke is coming out from under the bonnet.", "Use the app to report the breakdown. Describe what's wrong in as much detail as you can."],
+  f2: ["Same car park, same smoking car. You parked in Row B.", "Report the breakdown and send your report."],
+  f3: ["Your car has broken down right outside your home. You're safe, and you're busy cooking dinner, so there's no rush.", "Choose when you'd like the patrol to come."],
+  f4: ["You've had a minor accident. You're safe, but you were meant to pick up your child from school at 15:30.", "Get your partner to pick them up. Tell them what's happening and when help will arrive."],
+  f5: ["You've pulled over on the hard shoulder and you're safe. The AA has given you an arrival time.", "Wait for the patrol, and use the app the way you normally would."],
 };
-SCREENS.sA = () => slide({
-  stage: 'scenario', group: [1, 3],
-  body: `<p class="eyebrow">${L('Your scenario')}</p><div class="ill-row">${tile(ILL.carWarn)}</div>
-    <h1 class="h2">${L('What happened')}</h1><p class="slide-text big">${L(SCN.a)}</p>`,
-});
-SCREENS.sB = () => slide({
-  stage: 'scenario', group: [2, 3],
-  body: `<p class="eyebrow">${L('Your scenario')}</p><div class="ill-row">${tile(ILL.safe)}${tile(ILL.battery)}${tile(ILL.call)}</div>
-    <h1 class="h2">${L('Your situation')}</h1><p class="slide-text big">${L(SCN.b)}</p>`,
-});
-SCREENS.sC = () => slide({
-  stage: 'scenario', group: [3, 3],
-  body: `<p class="eyebrow">${L('Your scenario')}</p><div class="ill-row">${tile(ILL.aaPhone)}</div>
-    <h1 class="h2">${L('Your task')}</h1><p class="slide-text big">${L(SCN.c)}</p>`,
-  nextBtn: `<button type="button" class="btn btn-primary gated" data-act="next" data-gate="${STORY.scenarioStartSeconds}" data-gate-mode="count" data-swipe="next" aria-disabled="true">${L('Start')} <span class="gate-n"></span>${I.arrow}<span class="fill" aria-hidden="true"></span></button>`,
-});
+const scnHtml = k => `<div class="scn-block"><p class="scn-k">${L('The situation')}</p><p class="slide-text big">${L(SCN[k][0])}</p>
+  <p class="scn-k">${L('Your task')}</p><p class="slide-text big">${L(SCN[k][1])}</p></div>`;
+const SCN_ILL = { f1: 'carWarn', f2: 'carWarn', f3: 'clock', f4: 'person', f5: 'van' };
+function scenarioPage(k) {
+  return `<main class="page ${S.dir < 0 ? 'from-left' : 'from-right'}">
+  ${topline(k)}
+  <p class="eyebrow">${L('Part {n} of 5', { n: fnNum(k) })}</p>
+  <div class="ill-row">${tile(ILL[SCN_ILL[k]])}</div>
+  <h1 class="h2">${L('Your scenario')}</h1>
+  ${scnHtml(k)}
+  <p class="slide-text muted-note">${L('You will try this task in two versions. They differ in small ways, so notice what feels different. You can read this again any time with the yellow <strong>Scenario</strong> button.')}</p>
+  <div class="spacer"></div>
+  <div class="nav-row">
+    <button type="button" class="btn btn-ghost" data-act="back">${I.arrowL} ${L('Back')}</button>
+    <button type="button" class="btn btn-primary" data-act="next">${L('Start')} ${I.arrow}</button>
+  </div>
+</main>`;
+}
 function scenarioCard() {
+  const k = fnOf(S.screen) || 'f1';
   return `<article class="scenario" aria-label="${esc(L('Your scenario'))}">
-    <p class="clock">${L('What happened')}</p><p>${L(SCN.a)}</p>
-    <p class="clock">${L('Your situation')}</p><p>${L(SCN.b)}</p>
-    <p class="clock">${L('Your task')}</p><p>${L(SCN.c)}</p>
+    <p class="clock">${L('Part {n} of 5', { n: fnNum(k) })}</p>${scnHtml(k)}
   </article>`;
 }
 
-/* ---------- 9. TASK 1 — Report ---------- */
+/* ---------- 9. APP PIECES KEPT FROM THE EARLIER VERSION ---------- */
 function optCards(key, opts) {
   const cur = getPath(key);
   return `<div class="opt-list">${opts.map(([val, t, s]) => `<button type="button" class="opt" data-act="pick" data-key="${key}" data-val="${esc(val)}" aria-pressed="${cur === val}"><span><span class="t">${L(t)}</span>${s ? `<span class="s">${L(s)}</span>` : ''}</span><span class="sel">${L('Selected')}</span></button>`).join('')}</div>`;
@@ -443,13 +394,6 @@ function optCards(key, opts) {
 function appBtn(label, act, require = '') {
   return `<button type="button" class="a-btn" data-act="${act}" ${require ? `data-require="${require}"` : ''}>${L(label)}</button>`;
 }
-
-SCREENS.r1 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 4', { n: 1 })}</p>
-  <h1 class="a-h1">${L("What's happened?")}</h1>
-  <p class="a-sub">${L("Choose the option that fits best.")}</p>
-  ${optCards('report.problem', [['Won\'t start', 'Won\'t start'], ['Flat tyre', 'Flat tyre'], ['Accident', 'Accident'], ['Other', 'Other']])}
-`, { foot: appBtn('Continue', 'next', 'report.problem') }));
 
 function mapSvg() {
   return `<svg viewBox="0 0 350 190" role="img" aria-label="Map showing your location at Riverside Retail Park">
@@ -466,89 +410,261 @@ function mapSvg() {
     <circle cx="128" cy="91" r="5" fill="#111"/>
   </svg>`;
 }
-SCREENS.r2 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 4', { n: 2 })}</p>
-  <h1 class="a-h1">${L("Where are you?")}</h1>
-  <p class="a-sub">${L("We've found your location using your phone.")}</p>
-  <div class="map">${mapSvg()}</div>
-  <div class="loc-card"><span style="color:var(--aa-teal)">${I.pin}</span><span><span class="t">${L('Riverside Retail Park')}</span><span class="s">${L('Detected automatically')}</span></span></div>
-`, { back: true, foot: appBtn('Confirm', 'next') }));
-
 function detailRow(item, addedList, act) {
   const on = addedList.includes(item.id);
   return `<button type="button" class="row ${on ? 'is-added' : ''}" data-act="${act}" data-val="${esc(item.id)}" aria-pressed="${on}" aria-label="${esc(L(item.id))}">
     <span class="ic">${item.icon}</span><span class="tx"><span class="t">${L(item.id)}</span><span class="s">${L(item.s)}</span></span>
     <span class="end">${on ? `<span class="added">${L('Added ✓')}</span>` : I.plus}</span></button>`;
 }
-SCREENS.r4 = () => {
-  const open = !!S.seen.r4open;
-  return taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 4', { n: 3 })}</p>
+/* ---------- 9. THE FIVE FUNCTIONS (each: scenario → Version 1 → questions → Version 2 → questions → preference) ---------- */
+const stepLbl = n => `<p class="step">${L('Step {n} of 5', { n })}</p>`;
+const rx = (k, v) => S.r[k][v];
+// Summary rows start empty (null) and fall back to these defaults in the participant's language.
+const sumDefault = () => ({
+  location: L(STORY.plantedLocation),
+  situation: L('Safe · Waiting in the car park · Phone battery low'),
+  car: 'White MG HS · AB12 CDE',
+  problem: L('A warning light came on, then the engine cut out. It won\'t start now.'),
+});
+const sumVal = k => S.report.sum[k] ?? sumDefault()[k];
+const APP = {};
+
+/* F1 · Adaptive reporting */
+APP.f1 = (v, n) => {
+  const x = rx('f1', v);
+  const head = `${stepLbl(4)}
   <h1 class="a-h1">${L("Describe what's happened to the vehicle")}</h1>
   <p class="a-sub">${L("Share what you've noticed about the issue with the vehicle. Even if you're not sure what's wrong, any extra details may help us get you back on the road quicker.")}</p>
-  <label class="sr-only" for="f-desc">${L('Description')}</label>
-  <textarea class="a-input a-field" id="f-desc" rows="4" maxlength="${MAX_TEXT}" data-bind="report.description">${esc(S.report.description)}</textarea>
-  <button type="button" class="collapse-btn" data-act="toggle-details" aria-expanded="${open}" aria-controls="more-details">${L('Add more details (optional)')} ${I.down}</button>
-  <div class="collapse-body" id="more-details" ${open ? '' : 'hidden'}>${DETAIL_ITEMS.map(it => detailRow(it, S.h1.addedDuringReport, 'add-report')).join('')}</div>
-`, { back: true, foot: appBtn('Continue', 'next') }));
+  <label class="sr-only" for="f-desc">${L('Description')}</label>`;
+  if (v === 'A') {
+    return appShell(`${head}
+  <textarea class="a-input a-field" id="f-desc" rows="5" maxlength="${MAX_TEXT}" data-bind="r.f1.A.text">${esc(x.text || '')}</textarea>`,
+    { back: n === 1, foot: appBtn('Confirm problem details', 'finish') });
+  }
+  const open = !!x.open, added = x.added || [];
+  return appShell(`${head}
+  <textarea class="a-input a-field" id="f-desc" rows="5" maxlength="${MAX_TEXT}" data-bind="r.f1.B.text">${esc(x.text ?? L('A warning light came on, then the engine cut out.'))}</textarea>
+  <p class="a-hint">${L('Got a moment? A little more detail could help')}</p>
+  <button type="button" class="collapse-btn" data-act="f1-toggle" aria-expanded="${open}" aria-controls="more-details">${L('Add more details (optional)')} ${I.down}</button>
+  <div class="collapse-body" id="more-details" ${open ? '' : 'hidden'}>${DETAIL_ITEMS.map(it => detailRow(it, added, 'f1-add')).join('')}</div>`,
+  { back: n === 1, foot: `${appBtn('Continue', 'finish')}<button type="button" class="link-btn" data-act="finish">${L('Continue without details')}</button>` });
 };
 
-SCREENS.r5 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 4', { n: 4 })}</p>
+/* F2 · Mutual understanding — both versions run the same two lead-in steps, then A ends, B shows the summary */
+const SUM_ROWS = [['location', 'Your location'], ['situation', 'Your situation'], ['car', 'Car'], ['problem', 'Problem']];
+APP.f2 = (v, n) => {
+  const step = rx('f2', v).step || 'where';
+  if (step === 'where') {
+    return appShell(`
+  <h1 class="a-h1">${L("Where are you?")}</h1>
+  <p class="a-sub">${L("We've found your location using your phone.")}</p>
+  <div class="map">${mapSvg()}</div>
+  <div class="loc-card"><span style="color:var(--aa-teal)">${I.pin}</span><span><span class="t">${L('Riverside Retail Park')}</span><span class="s">${L('Detected automatically')}</span></span></div>`,
+    { back: n === 1, foot: appBtn('Confirm', 'f2-next') });
+  }
+  if (step === 'details') {
+    return appShell(`
   <h1 class="a-h1">${L("Personal details")}</h1>
   <div class="a-field"><label class="a-label" for="f-fn">${L('First name')}</label><input class="a-input" id="f-fn" data-bind="report.firstName" value="${esc(S.report.firstName)}" autocomplete="off"></div>
   <div class="a-field"><label class="a-label" for="f-ln">${L('Last name')}</label><input class="a-input" id="f-ln" data-bind="report.lastName" value="${esc(S.report.lastName)}" autocomplete="off"></div>
-  <div class="a-field"><label class="a-label" for="f-ph">${L('Phone number (mobile if possible)')}</label><span class="a-help">${L('We\'ll send updates about your breakdown')}</span><input class="a-input" id="f-ph" type="tel" data-bind="report.phone" value="${esc(S.report.phone)}" autocomplete="off"></div>
-  <h2 class="a-h2">${L('Tell us more about your situation')}</h2>
-  <label class="a-help" for="f-more">${L('Optional')}</label>
-  <textarea class="a-input" id="f-more" rows="4" maxlength="${MAX_TEXT}" data-bind="report.more">${esc(S.report.more)}</textarea>
-`, { back: true, foot: appBtn('Continue', 'next') }));
-
-const SUM_ROWS = [['location', 'Your location'], ['situation', 'Your situation'], ['car', 'Car'], ['problem', 'Problem']];
-SCREENS.r6 = () => taskStage(TASK1, appShell(`
-  <h1 class="a-h1">${L("Have we got this right?")}</h1>
-  <p class="a-sub">${L("Check what we've understood before sending your report.")}</p>
+  <div class="a-field"><label class="a-label" for="f-ph">${L('Phone number (mobile if possible)')}</label><span class="a-help">${L('We\'ll send updates about your breakdown')}</span><input class="a-input" id="f-ph" type="tel" data-bind="report.phone" value="${esc(S.report.phone)}" autocomplete="off"></div>`,
+    { back: true, foot: appBtn('Continue', 'f2-next') });
+  }
+  if (step === 'done') {
+    return appShell(`<div class="done-msg"><h1 class="a-h1">${L('Your report has been completed!')}</h1></div>`);
+  }
+  return appShell(`
+  <h1 class="a-h1">${L("Summary of your report")}</h1>
+  <p class="a-sub">${L("Here's what you told us. Please check it, and change anything that's wrong.")}</p>
   ${SUM_ROWS.map(([k, label]) => {
     const editing = S.report.editing === k;
     return `<div class="sum-row ${editing ? 'editing' : ''}">
       <div class="sum-head"><span class="k" id="lbl-${k}">${L(label)}</span>
       <button type="button" class="link-btn" data-act="${editing ? 'sum-confirm' : 'sum-edit'}" data-val="${k}" aria-label="${esc(L(editing ? 'Confirm' : 'Change') + ' · ' + L(label))}">${L(editing ? 'Confirm' : 'Change')}</button></div>
       ${editing
-        ? `<input class="a-input" id="sum-${k}" aria-labelledby="lbl-${k}" data-bind="report.sum.${k}" value="${esc(S.report.sum[k])}" maxlength="200">`
-        : `<p class="v">${esc(S.report.sum[k])}</p>`}
+        ? `<input class="a-input" id="sum-${k}" aria-labelledby="lbl-${k}" data-bind="report.sum.${k}" value="${esc(sumVal(k))}" maxlength="200">`
+        : `<p class="v">${esc(sumVal(k))}</p>`}
     </div>`;
-  }).join('')}
-`, { back: true, foot: appBtn('Send report', 'send-report') }));
-
-/* ---------- 10. QUESTION SHEETS (bottom sheet over the dimmed app, max 3 taps) ---------- */
-const DO_OPTS = ['I\'d just wait', 'I\'d check the app again', 'I\'d send a message', 'I\'d call the AA', 'Something else'];
-const NA = ['not at all', 'completely'];
-const EFFECT = [
-  ['Yes, the patrol may come sooner', 'Sooner'],
-  ['Yes, the patrol may come later', 'Later'],
-  ['No, the arrival time stays the same', 'No change'],
-  ['Not sure', 'Not sure'],
-];
-const SHEETS = {
-  q1: { under: 'r6', items: () => [
-    { t: 'choice', key: 'h2.noticed', label: 'Was everything on the summary correct for your situation?', options: [['No', 'Yes, all correct'], ['Yes', 'Something was wrong'], ['Not sure', 'Not sure']] }, // stored as field 11: Yes = noticed something wrong
-    { t: 'rate', key: 'h1.effort', label: 'How much effort did reporting take?', ends: ['very little', 'a lot'] },
-  ] },
-  q2: { under: 't2', items: () => [
-    { t: 'rate', key: 'h3.confidence', label: 'I\'m confident the patrol will arrive in the time I chose.', ends: NA },
-  ] },
-  q5a: { under: 'wait', items: () => [
-    { t: 'choice', key: 'h4.wait.do', label: 'Looking at this screen, what would you do now?', options: DO_OPTS },
-    ...(S.h1.addedWhileWaiting.length ? [{ t: 'choice', key: 'h1.expectedEffect', label: 'You added more details to your report. Do you think this will change when the patrol arrives?', options: EFFECT.map(e => e[0]) }] : []),
-  ] },
-  q5b: { under: 'moved', items: () => [
-    { t: 'choice', key: 'h4.moved.reason', label: 'Why do you think your time slot changed?', options: [...(S.reasonOrder || REASONS.slice(0, 3)), REASONS[3]] },
-    { t: 'choice', key: 'h4.moved.do', label: 'Looking at this screen, what would you do now?', options: DO_OPTS },
-    { t: 'rate', key: 'h4.moved.acceptable', label: 'The reason for the change makes sense to me and I can accept it.', ends: NA },
-  ] },
+  }).join('')}`,
+  { back: true, foot: appBtn('Continue', 'f2-send') });
 };
-Object.keys(SHEETS).forEach(id => { SCREENS[id] = { sheet: id }; });
 
+/* F3 · Give waiting back */
+const F3_OPTS = [
+  ['1h', 'About 1 hour', 'Standard arrival'],
+  ['2h', 'About 2 hours', 'Helps us reach urgent cases first'],
+  ['3h', 'About 3 hours', 'Helps us reach urgent cases first'],
+];
+APP.f3 = (v, n) => v === 'A'
+  ? appShell(`
+  <h1 class="a-h1">${L('Your arrival time')}</h1>
+  <p class="a-sub">${L("We've found a patrol for you.")}</p>
+  <div class="eta-box"><b>${L('Estimated arrival')}</b><span>${STORY.asapEta}</span></div>
+  <p class="a-fine">${L('Please note, our estimated arrival time may change.')}</p>`,
+  { back: n === 1, foot: appBtn('Done', 'finish') })
+  : appShell(`
+  <h1 class="a-h1">${L('When would you like us to come?')}</h1>
+  <p class="a-sub">${L("You're safe, so you can choose. If you're not in a rush, a later window helps us reach people in urgent situations first.")}</p>
+  ${optCards('r.f3.B.slot', F3_OPTS)}`,
+  { back: n === 1, foot: appBtn('Done', 'finish', 'r.f3.B.slot') });
+
+/* F4 · Shared care */
+const CONTACTS = [
+  { id: 'jamie', name: 'Jamie', rel: 'Son', tel: '+44 776503789', ini: 'J' },
+  { id: 'priya', name: 'Priya', rel: 'Friend', tel: '+44 798457892', ini: 'P' },
+];
+function msgApp(x) {
+  const sent = x.sent;
+  return `<div class="app msg-app" role="region" aria-label="Messages prototype">
+    <div class="msg-top"><div class="app-status"><span>${STORY.appClock}</span>${I.status}</div>
+      <div class="msg-head"><span class="msg-chev" aria-hidden="true">‹</span><span class="msg-avatar" aria-hidden="true">A</span><span class="msg-name">${L('Alex (partner)')} ›</span></div></div>
+    <div class="msg-body"><p class="msg-time">${L('Today 14:12')}</p>${sent ? `<div class="bubble out">${esc(sent)}</div>` : ''}</div>
+    <div class="msg-bar">
+      <textarea class="msg-in" id="msg-in" rows="1" maxlength="${MAX_TEXT}" placeholder="${esc(L('Text Message'))}" aria-label="${esc(L('Text Message'))}" data-bind="r.f4.A.text" ${sent ? 'disabled' : ''}>${esc(sent ? '' : (x.text || ''))}</textarea>
+      <button type="button" class="msg-send" data-act="f4-send" aria-label="${esc(L('Send'))}" ${sent || !String(x.text || '').trim() ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>`;
+}
+APP.f4 = (v, n) => {
+  const x = rx('f4', v);
+  if (v === 'A') return msgApp(x);
+  const picked = x.picked || [];
+  return appShell(`
+  <h1 class="a-h1">${L('Share your rescue')}</h1>
+  <p class="a-sub">${L('Choose someone to keep updated on your rescue.')}</p>
+  <h2 class="a-h2 tight">${L('Recently shared with')}</h2>
+  ${CONTACTS.map(c => `<button type="button" class="contact" data-act="f4-pick" data-val="${c.id}" aria-pressed="${picked.includes(c.id)}">
+    <span class="av" aria-hidden="true">${c.ini}</span><span><span class="nm">${c.name}</span><span class="sb">${L(c.rel)} &nbsp; ${c.tel}</span></span>
+    <span class="ck" aria-hidden="true">${picked.includes(c.id) ? '✓' : ''}</span></button>`).join('')}
+  <button type="button" class="add-new" data-act="noop"><span aria-hidden="true">+</span> ${L('Add someone new')}<small>${L('Contacts or number')}</small></button>
+  <h2 class="a-h2">${L("What they'll see")}</h2>
+  <ul class="bullets"><li>${L('Your arrival time and patrol progress')}</li><li>${L('Any delays or changes')}</li></ul>
+  <div class="control-box"><b>${L('You stay in control')}</b><p>${L('You can stop sharing at any time. Access ends automatically when your rescue is complete.')}</p></div>`,
+  { back: n === 1, foot: appBtn('Send invite', 'finish', 'r.f4.B.picked') });
+};
+
+/* F5 · Dual-clock + transparent status (the screen changes by itself, in place) */
+const GOOD_AFTERNOON = 'Good afternoon Emma, we\'ve received your breakdown details. We\'re searching for a patrol to rescue you and will let you know when help is on the way.';
+function f5Map() {
+  return `<svg viewBox="0 0 350 150" role="img" aria-label="Map" preserveAspectRatio="xMidYMid slice">
+    <rect width="350" height="150" fill="#EDEBE4"/><rect width="350" height="34" fill="#B8DCEA"/>
+    <path d="M0 96h350" stroke="#fff" stroke-width="8"/><path d="M118 34v116" stroke="#fff" stroke-width="8"/>
+    <rect x="168" y="62" width="34" height="22" rx="5" fill="#FFD300"/><text x="185" y="77" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#111">You</text>
+  </svg>`;
+}
+function f5A(after) {
+  const f = STORY.f5;
+  const updates = after ? [[f.clockAfter, L('Your estimated arrival time is now {t}.', { t: f.aEtaAfter })], ['14:05', L(GOOD_AFTERNOON)]] : [['14:05', L(GOOD_AFTERNOON)]];
+  return appShell(`
+  <h1 class="a-h1" style="font-size:17px;margin-bottom:12px">${L('Track rescue')}</h1>
+  <div class="a-map">${f5Map()}</div>
+  <div class="eta-card ${after ? 'flash' : ''}"><p>${L('Estimated arrival')}</p><p class="t">${after ? f.aEtaAfter : f.aEta}</p></div>
+  <p class="a-fine">${L('Please note, our estimated arrival time may change.')}</p>
+  <div class="latest-head"><h3>${L('Latest updates')}</h3><span class="live">${L('LIVE')}</span></div>
+  ${updates.map(([t, txt]) => `<div class="update"><span class="time-chip">${t}</span><p class="b">${txt}</p></div>`).join('')}`,
+  { clock: after ? f.clockAfter : f.clock });
+}
+function f5B(after) {
+  const f = STORY.f5;
+  const win = after ? f.bWinAfter : f.bWin;
+  const nextUp = after ? f.nextAfter : f.nextBefore;
+  const latest = after
+    ? { t: L('Your slot moved to {w}.', { w: f.bWinAfter }), b: L('Urgent cases came in nearby. We\'ll update you again by {t}.', { t: f.nextAfter }) }
+    : { t: L('We\'re still arranging your patrol.'), b: L('Your time slot is booked. We\'ll let you know when a patrol is assigned.') };
+  const rows = [
+    [I.share, 'Share your rescue', 'Let someone follow your progress.'],
+    [I.image, 'Add more details', 'Help us better understand your breakdown.'],
+    [I.cup, 'Make the wait easier', 'Find places to rest and recharge.'],
+  ];
+  return appShell(`
+    <h1 class="a-h1" style="font-size:17px;margin-bottom:12px">${L('Track rescue')}</h1>
+    <div class="track-card ${after ? 'flash' : ''}">
+      <div class="date">${L(f.date)}</div>
+      <div class="win">${win}</div>
+      <span class="van">${I.van}</span>
+      <ol class="prog"><li class="done">${L('Reported')}</li><li>${L('Assigned')}</li><li>${L('Getting ready')}</li><li>${L('Arrived')}</li></ol>
+    </div>
+    <div class="next-up"><div class="k">${L('Next update')}<span>${nextUp}</span></div><p>${L('We\'ll update you by then, even if nothing changes.')}</p></div>
+    <div class="latest-head"><h3>${L('Latest update')}</h3><span class="all">${L('All')} ${I.down}</span></div>
+    <div class="update"><span class="now-chip">${L('Now')}</span><div><span class="t">${latest.t}</span><p class="b">${latest.b}</p></div></div>
+    <div class="rows">${rows.map(([ic, t, s]) => `<button type="button" class="row" data-act="noop"><span class="ic">${ic}</span><span class="tx"><span class="t">${L(t)}</span><span class="s">${L(s)}</span></span><span class="end">${I.chev}</span></button>`).join('')}</div>`,
+  { clock: after ? f.clockAfter : f.clock });
+}
+APP.f5 = v => {
+  const after = rx('f5', v).phase === 'after';
+  return v === 'A' ? f5A(after) : f5B(after);
+};
+
+/* the screens: scenario page, Version 1/2, preference */
+const taskInfo = (k, n) => ({ kicker: L('Part {n} of 5', { n: fnNum(k) }), title: L('Version {v}', { v: n }) });
+let f5End = 0, f5TickId = 0;
+const f5Left = () => Math.max(0, Math.ceil((f5End - nowAbs()) / 1000));
+function f5Dock(x) {
+  const hold = x.phase === 'hold';
+  return `<div class="dock"><p>${L(hold ? 'Take your time to look at the screen.' : 'Take a look at the screen.')}</p>
+    <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip">${L('Next')} · <span class="cd">${L('{n}s', { n: f5Left() })}</span></button></div>`;
+}
+function f5Tick(id) {
+  if (id !== f5TickId) return;
+  const el = document.querySelector('#f5-next .cd'); if (!el) return;
+  el.textContent = L('{n}s', { n: f5Left() });
+  later(() => f5Tick(id), 250);
+}
+function f5Count(sec) { f5End = nowAbs() + sec * 1000; f5Tick(++f5TickId); }
+function versionScreen(k, n) {
+  const v = S.order[k][n - 1];
+  const dock = k === 'f5' ? f5Dock(S.r.f5[v]) : '';
+  return taskStage(taskInfo(k, n), APP[k](v, n), dock);
+}
+FNS.forEach(k => {
+  const num = fnNum(k);
+  SCREENS[k + 's'] = () => scenarioPage(k);
+  [1, 2].forEach(n => { SCREENS[`${k}v${n}`] = () => versionScreen(k, n); });
+});
+
+/* ---------- 10. QUESTION SHEETS (bottom sheet over the dimmed app, taps only, max 3) ---------- */
+const DO_OPTS = ['I\'d just wait', 'Check the app again', 'Send a message', 'Call the AA', 'Something else'];
+const DO_CODE = { 'I\'d just wait': 'wait', 'Check the app again': 'check', 'Send a message': 'msg', 'Call the AA': 'call', 'Something else': 'other' };
+const NA = ['not at all', 'completely'];
+const EFFORT = ['very little', 'a lot'];
+// Both versions of a function get exactly the same questions.
+const QDEF = {
+  f1: [
+    { id: 'q1', label: 'How much effort was this?', ends: EFFORT },
+    { id: 'q2', label: 'I could describe my situation as fully as I wanted.', ends: NA },
+  ],
+  f2: [
+    { id: 'q1', label: 'How sure are you that your report was sent correctly?', ends: ['not at all sure', 'completely sure'] },
+    { id: 'q2', label: 'I could check what the AA understood.', ends: NA },
+  ],
+  f3: [
+    { id: 'q1', label: 'This fits my situation.', ends: NA },
+    { id: 'q2', label: 'I felt in control of my waiting.', ends: NA },
+  ],
+  f4: [
+    { id: 'q1', label: 'I feel reassured that someone I trust is in the loop.', ends: NA },
+    { id: 'q2', label: 'I\'m confident my partner knows what is happening and when help will arrive.', ends: NA },
+    { id: 'q3', label: 'How much effort was this?', ends: EFFORT },
+  ],
+};
+const SHEETS = {};
+FNS.forEach(k => [1, 2].forEach(n => {
+  const key = q => `r.${k}.${S.order[k][n - 1]}.${q}`;   // read lazily: the order is per participant
+  if (k === 'f5') {
+    // before the change: one question (opened by a timer, see onEnter); after the change: three
+    SHEETS[`f5pre${n}`] = { under: `f5v${n}`, items: () => [{ t: 'choice', key: key('do1'), label: 'What would you do now?', options: DO_OPTS }] };
+    SHEETS[`f5q${n}`] = { under: `f5v${n}`, items: () => [
+      { t: 'choice', key: key('do2'), label: 'What would you do now?', options: DO_OPTS },
+      { t: 'rate', key: key('why'), label: 'I understand why the time changed.', ends: NA },
+      { t: 'rate', key: key('quick'), label: 'I could quickly see what was happening.', ends: NA },
+    ] };
+  } else {
+    SHEETS[`${k}q${n}`] = { under: `${k}v${n}`, items: () => QDEF[k].map(d => ({ t: 'rate', key: key(d.id), label: d.label, ends: d.ends })) };
+  }
+}));
+Object.keys(SHEETS).filter(id => !/^f5pre/.test(id)).forEach(id => { SCREENS[id] = { sheet: id }; });
+
+/* sheet machinery */
 function sheetHtml(id) {
   const items = SHEETS[id].items();
   const qs = items.map(it => it.t === 'rate' ? rating(it.key, it.label, it.ends[0], it.ends[1]) : choiceQ(it.key, it.label, it.options)).join('');
@@ -561,7 +677,7 @@ function sheetHtml(id) {
     </button>
     <p class="psheet-label">${L('A quick question about what you just saw.')}</p>
     ${qs}
-    <div class="psheet-foot"><button type="button" class="btn btn-primary" data-act="sheet-done" data-require-any="${items.map(i => i.key).join(',')}">${L('Continue')} ${I.arrow}</button></div>
+    <div class="psheet-foot"><p class="psheet-left" aria-live="polite"></p><button type="button" class="btn btn-primary" data-act="sheet-done" data-sheet="${id}" data-require-any="${items.map(i => i.key).join(',')}">${L('Continue')} ${I.arrow}</button></div>
   </section>`;
 }
 // Locks the app underneath (not tappable, Scenario button hidden).
@@ -569,7 +685,7 @@ function lockApp() {
   hideToast();
   document.querySelector('.modal')?.remove();
   root.querySelector('.stage')?.classList.add('sheet-open');
-  root.querySelectorAll('.app, .dock, .scn-btn').forEach(el => { el.inert = true; });
+  root.querySelectorAll('.app, .dock').forEach(el => { el.inert = true; });
 }
 // Lower the sheet to look at the screen again (it stays readable but not tappable); raise it to answer.
 function setSheetLowered(low) {
@@ -590,84 +706,33 @@ function mountSheet(id) {
   later(() => { const sh = phone.querySelector('.psheet'); if (sh) { sh.classList.add('settled'); sh.focus(); } }, 260);
 }
 
-/* ---------- 11. TASK 2 — Choose a time ---------- */
-SCREENS.t2 = () => taskStage(TASK2, appShell(`
-  <h1 class="a-h1">${L("When do you need us?")}</h1>
-  <p class="a-sub">${L("Safe where you are? Pick a time that works for you, and help us get to urgent cases first.")}</p>
-  ${optCards('h3.slot', [['ASAP', 'As soon as possible', L('Estimated arrival {t}', { t: STORY.asapEta })]])}
-  <p class="or-line">${L('or choose a later time')}</p>
-  ${optCards('h3.slot', SLOTS.map(s => [s, s]))}
-`, { clock: STORY.choiceClock, foot: appBtn('Done', 'next', 'h3.slot') }));
-
-/* ---------- 12. TASK 3 — Waiting (one design only) ---------- */
-function trackingApp(moved) {
-  const win = arrivalWindow(moved);
-  const nextUp = moved ? STORY.nextUpdate2 : STORY.nextUpdate1;
-  const latest = moved
-    ? { t: L('Your slot moved to {w}.', { w: movedPhrase() }), b: L('Urgent cases came in nearby. We\'ll update you again by {t}.', { t: STORY.nextUpdate2 }) }
-    : { t: L('We\'re still arranging your patrol.'), b: L('Your time slot is booked. We\'ll let you know when a patrol is assigned.') };
-  const rows = [
-    ['noop', I.share, 'Share your rescue', 'Let someone follow your progress.'],
-    [moved ? 'noop' : 'open-add', I.image, 'Add more details', 'Help us better understand your breakdown.'],
-    ['noop', I.cup, 'Make the wait easier', 'Find places to rest and recharge.'],
-  ];
-  return appShell(`
-    <h1 class="a-h1" style="font-size:17px;margin-bottom:12px">${L('Track rescue')}</h1>
-    <div class="track-card ${moved ? 'flash' : ''}">
-      <div class="date">${L(STORY.date)}</div>
-      <div class="win">${win}</div>
-      <span class="van">${I.van}</span>
-      <ol class="prog"><li class="done">${L('Reported')}</li><li>${L('Assigned')}</li><li>${L('Getting ready')}</li><li>${L('Arrived')}</li></ol>
-    </div>
-    <div class="next-up"><div class="k">${L('Next update')}<span>${nextUp}</span></div><p>${L('We\'ll update you by then, even if nothing changes.')}</p></div>
-    <div class="latest-head"><h3>${L('Latest update')}</h3><span class="all">${L('All')} ${I.down}</span></div>
-    <div class="update"><span class="now-chip">${L('Now')}</span><div><span class="t">${latest.t}</span><p class="b">${latest.b}</p></div></div>
-    <div class="rows">${rows.map(([act, ic, t, s]) => `<button type="button" class="row" data-act="${act}"><span class="ic">${ic}</span><span class="tx"><span class="t">${L(t)}</span><span class="s">${L(s)}</span></span><span class="end">${I.chev}</span></button>`).join('')}</div>
-  `, { clock: moved ? STORY.moveClock : STORY.waitClock });
+// Removes a sheet and gives the app back to the participant (used by the F5 question that appears before the change).
+function unmountSheet() {
+  document.querySelector('.psheet')?.remove();
+  document.querySelector('.psheet-scrim')?.remove();
+  root.querySelector('.stage')?.classList.remove('sheet-open', 'peeking');
+  root.querySelectorAll('.app, .dock').forEach(el => { el.inert = false; });
 }
-function waitDock(seconds) {
-  return `<div class="dock"><p>${L('Take your time to look at the screen.')}</p><button type="button" class="btn btn-primary gated" data-act="next" data-gate="${seconds}" data-gate-mode="appear" aria-disabled="true" hidden>${L('Next')} ${I.arrow}</button></div>`;
-}
-function interstitial(pre, time, msg) {
-  return `<button type="button" class="inter" data-act="next" aria-label="${esc(pre + ' ' + time + '. ' + (msg || ''))}">
-    <span class="bar" style="animation-duration:${STORY.interMs}ms"></span>
-    ${pre ? `<p class="pre">${pre}</p>` : ''}<p class="time">${time}</p>${msg ? `<p class="msg">${msg}</p>` : ''}
-    <span class="skip">${L('Tap to skip')}</span></button>`;
-}
-SCREENS.i1 = { inter: () => interstitial(L(STORY.waitPre), STORY.waitClock, '') };
-SCREENS.wait = () => taskStage(TASK3, trackingApp(false), waitDock(STORY.minWaitSeconds));
-SCREENS.i2 = { inter: () => interstitial(L('It\'s'), STORY.moveClock, L(STORY.moveMsg)) };
-SCREENS.moved = () => taskStage(TASK3, trackingApp(true), waitDock(STORY.minMovedSeconds));
-
-SCREENS.add = () => {
-  const pend = S.h1.pending;
-  return taskStage(TASK3, appShell(`
-  <h1 class="a-h1">${L("Add more detail")}</h1>
-  <p class="a-sub">${L("Extra details can help us understand your breakdown and prepare for your rescue.")}</p>
-  <div class="rows">${WAIT_ITEMS.map(it => detailRow(it, pend, 'add-wait')).join('')}</div>
-`, { clock: STORY.waitClock, back: true, foot: `<button type="button" class="a-btn" data-act="add-wait-done" ${pend.length ? '' : 'disabled'}>${L('Add to my report')}</button>` }));
-};
 
 /* ---------- 13. WRAP-UP, DEBRIEF, SUBMIT ---------- */
+// Korean/Chinese characters take 9 characters each in a URL, so those answers are kept shorter.
+const wrapMax = () => (S.lang === 'ko' || S.lang === 'zh') ? 70 : MAX_TEXT;
 SCREENS.wrap = () => `<main class="page from-right">
   ${topline('wrap')}
   <p class="eyebrow">${L('Last bit · optional')}</p>
   <h1 class="h2">${L('Looking back on <em>the whole thing</em>')}</h1>
-  ${textQ('wrap.change', 'One thing you would change?', { optional: true, rows: 3 })}
+  ${textQ('wrap.change', 'One thing you would change?', { optional: true, rows: 3, max: wrapMax() })}
   <div class="spacer"></div>
   <div class="actions">${primary('Continue', 'next')}</div>
 </main>`;
 
-// Titles of the 21 Google Form questions, in order.
+// Titles of the 11 Google Form questions, in order.
 const FIELD_LABELS = [
-  'Participant ID', 'Drive frequency', 'Broken down before', 'Age range',
-  'H1 report time', 'H1 effort (1–5)', 'H1 added details during report', 'H1 added details while waiting',
-  'H1 expected arrival if details added', 'H2 location fixed', 'H2 noticed something wrong',
-  'Scenario opened', 'H3 slot chosen', 'H3 seconds to decide', 'H3 confidence (1–5)',
-  'H4 waiting: what they would do', 'H4 moved: reason chosen', 'H4 moved: what they would do', 'H4 moved: acceptable (1–5)',
-  'One thing to change', 'Question sheet lowered',
+  'Participant ID · timestamp · device · language', 'Drive frequency', 'Ever had a car breakdown', 'Age range',
+  'F1 · Adaptive reporting', 'F2 · Mutual understanding', 'F3 · Give waiting back', 'F4 · Shared care', 'F5 · Dual-clock + transparent status',
+  'One thing to change', 'Meta (scenario opens · sheet lowered · total minutes)',
 ];
-const FREE_TEXT = [19]; // 0-based indexes of free-text fields
+const FREE_TEXT = [9]; // 0-based indexes of free-text fields
 
 function stamp() {
   const d = new Date(); const p = n => String(n).padStart(2, '0');
@@ -675,54 +740,46 @@ function stamp() {
 }
 const clip = (s, n = MAX_TEXT) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const ob = v => (v === null || v === undefined || v === '') ? '—' : v;
+const dash = v => (v === null || v === undefined || v === '') ? '-' : v;
 // "Row B" in English, B구역/B열 in Korean, B区/B排 in Chinese — and no mention of A.
 const ROW = '(구역|열|줄|区|排|列|區)';
 const isRowB = t => (/row\s*b\b/i.test(t) || /,\s*b\s*$/i.test(t) || new RegExp('\\bB\\s*' + ROW, 'i').test(t) || new RegExp('B\\s*' + ROW).test(t))
   && !(/row\s*a\b/i.test(t) || new RegExp('A\\s*' + ROW).test(t));
 
-// How often each question sheet was lowered to look at the screen again, e.g. "3 · moved 2, waiting 1".
-const SHEET_NAMES = { q1: 'report', q2: 'time', q5a: 'waiting', q5b: 'moved' };
-function peekText() {
-  const p = S.peeks || {};
-  const parts = Object.keys(SHEET_NAMES).filter(k => p[k]).map(k => `${SHEET_NAMES[k]} ${p[k]}`);
-  const total = Object.values(p).reduce((a, b) => a + b, 0);
-  return total ? `${total} · ${parts.join(', ')}` : '0';
+// One function as short key=value pairs, e.g. order=AB;A:sec=14.2,q1=2,q2=4;B:sec=19.8,q1=2,q2=5,addopen=1
+function verPart(k, v) {
+  const x = S.r[k][v]; const p = [];
+  if (k === 'f5') {
+    p.push(`do1=${DO_CODE[x.do1] || '-'}`, `do2=${DO_CODE[x.do2] || '-'}`, `why=${dash(x.why)}`, `quick=${dash(x.quick)}`);
+  } else {
+    p.push(`sec=${x.sec == null ? '-' : x.sec.toFixed(1)}`);
+    QDEF[k].forEach(d => p.push(`${d.id}=${dash(x[d.id])}`));
+    if (k === 'f1' && v === 'B') p.push(`addopen=${x.open || (x.added || []).length ? 1 : 0}`);
+    if (k === 'f2' && v === 'B') p.push(`fixed=${dash(x.fixed)}`, `taps=${x.taps || 0}`, `sum=${x.sum == null ? '-' : x.sum.toFixed(1)}`);
+    if (k === 'f3' && v === 'B') p.push(`slot=${dash(x.slot)}`);
+    if (k === 'f4' && v === 'A') p.push(`chars=${dash(x.chars)}`);
+  }
+  return `${v}:${p.join(',')}`;
+}
+function fnString(k) {
+  const o = S.order[k];
+  return `order=${o};${verPart(k, 'A')};${verPart(k, 'B')}`;
 }
 function rawFields() {
-  const a = S.about, h1 = S.h1, h2 = S.h2, h3 = S.h3, w = S.h4.wait, m = S.h4.moved;
-  const steps = REPORT_STEPS.slice(0, 4).map(k => secs(h1.steps[k]).toFixed(1)).join(',');
-  const during = h1.addedDuringReport.length ? `yes · ${h1.addedDuringReport.join(', ')}` : (h1.openedDuringReport ? 'no · opened' : 'no');
-  const waiting = h1.addedWhileWaiting.length ? `yes · ${h1.addedWhileWaiting.join(', ')}` : (h1.whileWaitingOpened ? 'no · opened' : 'no');
-  const effect = (EFFECT.find(e => e[0] === h1.expectedEffect) || [])[1];
-  const finalLoc = h2.final ?? S.report.sum.location;
-  const fixed = h2.fixed ?? isRowB(finalLoc);
-  const opens = S.scen.opens;
-  const verdict = !m.reason ? '' : m.reason === REASONS[0] ? 'correct' : m.reason === REASONS[3] ? 'don\'t know' : 'wrong';
+  const a = S.about;
+  const lowered = Object.values(S.peeks || {}).reduce((s, n) => s + n, 0);
+  const mins = S.t0 && S.tEnd ? ((S.tEnd - S.t0) / 60000).toFixed(1) : '-';
   return [
     `${S.pid || '—'} · ${stamp()} · ${S.device} · ${(S.lang || 'en').toUpperCase()}${DEBUG ? ' · DEBUG' : ''}`,
     ob(a.drive),
     ob(a.brokenDown),
     ob(a.age),
-    h1.total == null ? '—' : `total=${h1.total.toFixed(1)}; steps=${steps}; summary=${secs(h1.steps.r6).toFixed(1)}`,
-    ob(h1.effort),
-    during,
-    waiting,
-    h1.addedWhileWaiting.length ? ob(effect) : 'n.a.',
-    `${fixed ? 'yes' : 'no'} · "${finalLoc}" · Change taps ${h2.changeTaps} (location ${h2.locationTaps}) · ${secs(h1.steps.r6).toFixed(1)}s`,
-    ob(h2.noticed),
-    opens.length ? `${opens.length} · ${opens.join(', ')}` : '0',
-    h3.slot === 'ASAP' ? `ASAP (around ${STORY.asapEta})` : ob(h3.slot),
-    h3.slot ? secs(h3.decideSecs).toFixed(1) : '—',
-    ob(h3.confidence),
-    ob(w.do),
-    m.reason ? `${m.reason} · ${verdict}` : '—',
-    ob(m.do),
-    ob(m.acceptable),
+    ...FNS.map(fnString),
     ob(S.wrap.change),
-    peekText(),
+    `scn=${S.scen.opens.length};lowered=${lowered};min=${mins}`,
   ].map(v => clip(v));
 }
-const formReady = () => !/FORM_ID/.test(FORM_CONFIG.baseUrl) && FORM_CONFIG.entries.length === 21;
+const formReady = () => !/FORM_ID/.test(FORM_CONFIG.baseUrl) && FORM_CONFIG.entries.length === 11;
 const urlFrom = f => `${FORM_CONFIG.baseUrl}?usp=pp_url&${FORM_CONFIG.entries.map((id, i) => `${encodeURIComponent(id)}=${encodeURIComponent(f[i])}`).join('&')}`;
 // Returns fields that fit in MAX_URL; trims the longest free-text answers if needed.
 function buildFields() {
@@ -740,6 +797,7 @@ function buildFields() {
 const formUrl = () => urlFrom(buildFields());
 function answersText() { return buildFields().map((v, i) => `${i + 1}. ${FIELD_LABELS[i]}: ${v}`).join('\n'); }
 
+const FN_NAMES = { f1: 'Describing the problem', f2: 'Sending your report', f3: 'Choosing when help comes', f4: 'Telling someone you trust', f5: 'Waiting for the patrol' };
 SCREENS.debrief = () => {
   const f = buildFields();
   const showUrl = DEBUG || !formReady();
@@ -747,7 +805,9 @@ SCREENS.debrief = () => {
   ${topline('debrief')}
   <p class="eyebrow">${L('Thank you')}</p>
   <h1 class="h2">${L('Thank <em>you</em>.')}</h1>
-  <div class="panel"><p>${L('One detail was deliberately wrong: the summary showed Row A, but you parked in Row B. We wanted to see whether checking the summary helps people catch mistakes. This was not a test of you.')}</p></div>
+  <div class="panel"><p>${L('In every task you saw two versions: the AA app as it is today, and a redesign we made. The order was random for each task. For you, the redesign was:')}</p>
+    <ul class="redesign-list">${FNS.map(k => `<li><span>${L('Task {n}', { n: fnNum(k) })} · ${L(FN_NAMES[k])}</span><span class="v">${L('Version {v}', { v: S.order[k].indexOf('B') + 1 })}</span></li>`).join('')}</ul></div>
+  <div class="panel"><p>${L('One detail was deliberately wrong in the redesign of task 2: its summary showed Row A, but you were parked in Row B. We wanted to see whether the summary helps people catch mistakes. This was not a test of you.')}</p></div>
   <div class="callout">${L('A Google Form will open with your answers already filled in. Please press <strong>Submit</strong> there.')}</div>
   <p class="privacy-note">${L("Your answers are anonymous. The code (e.g. P-9247) is random and only helps us tell responses apart, together with the time and device type. We don't collect your name, email or any personal details.")}</p>
   <div class="actions" style="margin-bottom:24px">
@@ -772,26 +832,15 @@ SCREENS.done = () => `<main class="page">
 </main>`;
 
 /* ---------- 14. NAVIGATION, TIMING, RENDER ---------- */
-const TIMED = [...REPORT_STEPS, 't2'];
-function leaveTiming(id) {
-  if (!TIMED.includes(id) || S.timing.enterAbs == null) return;
-  const dt = nowAbs() - S.timing.enterAbs;
-  if (id === 't2') S.h3.decideSecs += dt; else S.h1.steps[id] += dt;
-  S.timing.enterAbs = null;
-}
-function enterTiming(id) {
-  // Step 1 starts on the first tap (see pointerdown listener); later steps start on arrival.
-  if (id === 'r1') { S.timing.enterAbs = S.h1.startAbs ? nowAbs() : null; return; }
-  S.timing.enterAbs = TIMED.includes(id) ? nowAbs() : null;
-}
-
 function go(id, dir = 1) {
   clearTimers();
-  leaveTiming(S.screen);
   const from = S.screen;
   S.dir = dir;
   S.screen = id;
-  enterTiming(id);
+  if (id === 'debrief' && !S.tEnd) S.tEnd = nowAbs();
+  // the clock for a version starts the first time its screen appears
+  const cv = /^(f[1-5])v([12])$/.exec(id);
+  if (cv) { const x = S.r[cv[1]][S.order[cv[1]][Number(cv[2]) - 1]]; if (x.t0 == null) x.t0 = nowAbs(); }
   save();
   // questions slide up over the same app screen, ~600 ms after the last action
   if (SHEETS[id] && SHEETS[id].under === from && root.querySelector('.phone')) {
@@ -802,81 +851,83 @@ function go(id, dir = 1) {
   }
   render();
   window.scrollTo(0, 0);
-  if (id === 'r6') hideToast(); // never a reminder on the summary screen
-  const tipKey = { r1: 'tip1', t2: 'tip2', wait: 'tip3' }[id];
-  if (tipKey && !S.seen[tipKey]) { S.seen[tipKey] = true; save(); later(() => toast(L(TIP), STORY.tipMs, true), 400); }
+  if (id === 'f1v1' && !S.seen.tip1) { S.seen.tip1 = true; save(); later(() => toast(L(TIP), STORY.tipMs, true), 400); }
+  if (/^f[1-5]v2$/.test(id)) later(() => toast(L('Version 2: the same task again.'), 2600), 500);
 }
 
 function render() {
+  clearTimers();
   const def = SCREENS[S.screen] || SCREENS.o1;
   overlayRoot.innerHTML = '';
   document.querySelector('.modal')?.remove();
   if (typeof def === 'function') {
     root.innerHTML = def();
-  } else if (def.inter) {
-    root.innerHTML = '';
-    overlayRoot.innerHTML = def.inter();
-    later(() => { if (SCREENS[S.screen] === def) next(); }, STORY.interMs);
-    overlayRoot.querySelector('.inter').focus();
   } else if (def.sheet) {
     // e.g. after a reload: draw the screen they just left, then the sheet over it
     root.innerHTML = SCREENS[SHEETS[def.sheet].under]();
     mountSheet(def.sheet);
   }
   updateGates();
-  startGates();
+  onEnter();
   renderDebug();
+}
+
+// Things that happen by themselves on a version screen (re-armed after every render, so a reload is safe).
+function onEnter() {
+  const cv = /^(f[1-5])v([12])$/.exec(S.screen);
+  if (!cv) return;
+  const k = cv[1], n = Number(cv[2]), v = S.order[k][n - 1], x = S.r[k][v];
+  if (k === 'f2' && x.step === 'done') later(() => next(), STORY.doneScreenMs);
+  if (k === 'f4' && v === 'A' && x.sent) later(() => next(), STORY.sentScreenMs);
+  if (k === 'f5') {
+    if (!x.phase) { x.phase = 'before'; save(); }
+    if (x.phase === 'before') f5Count(STORY.preSheetSeconds);
+    if (x.phase === 'before') later(() => { if (S.screen === `f5v${n}` && !document.querySelector('.psheet')) mountSheet(`f5pre${n}`); }, STORY.preSheetSeconds * 1000);
+    else if (x.phase === 'hold') startHold(n);
+    else if (x.phase === 'after') { f5Count(STORY.afterChangeSeconds); later(() => next(), STORY.afterChangeSeconds * 1000); }
+  }
+}
+// F5: after the first question, the time changes by itself (and the screen is redrawn in place).
+function startHold(n) {
+  const x = S.r.f5[S.order.f5[n - 1]];
+  x.phase = 'hold'; save();
+  const dock = document.querySelector('.dock'); if (dock) dock.outerHTML = f5Dock(x);
+  f5Count(STORY.changeAfterSeconds);
+  later(() => { x.phase = 'after'; save(); render(); }, STORY.changeAfterSeconds * 1000);
 }
 
 const filled = k => { const v = getPath(k); return v !== null && v !== undefined && String(v).trim() !== ''; };
 function updateGates() {
+  // Buttons are never truly disabled: they look dimmed, and tapping one tells the person what is missing.
   document.querySelectorAll('[data-require-any]').forEach(btn => {
-    const ok = btn.dataset.requireAny.split(',').some(filled);
-    btn.disabled = !ok; btn.setAttribute('aria-disabled', String(!ok));
+    const keys = btn.dataset.requireAny.split(',');
+    const left = keys.filter(k => !filled(k)).length;
+    btn.setAttribute('aria-disabled', String(left === keys.length));
+    const note = btn.parentElement.querySelector('.psheet-left');
+    if (note) { note.textContent = left ? L('{n} left to answer', { n: left }) : L('All answered ✓'); note.classList.toggle('done', !left); }
   });
   document.querySelectorAll('[data-require]').forEach(btn => {
-    const ok = btn.dataset.require.split(',').every(k => { const v = getPath(k); return v !== null && v !== undefined && String(v).trim() !== ''; });
-    btn.disabled = !ok;
-    if (!btn.classList.contains('a-btn')) btn.setAttribute('aria-disabled', String(!ok));
+    const ok = btn.dataset.require.split(',').every(filled);
+    btn.setAttribute('aria-disabled', String(!ok));
   });
 }
-function startGates() {
-  document.querySelectorAll('[data-gate]').forEach(btn => {
-    const key = 'gate_' + S.screen;
-    const total = Number(btn.dataset.gate);
-    const startedAt = S.seen[key] || Date.now();
-    if (!S.seen[key]) { S.seen[key] = startedAt; save(); }
-    const mode = btn.dataset.gateMode;
-    const fill = btn.querySelector('.fill');
-    const n = btn.querySelector('.gate-n');
-    const tick = () => {
-      const p = Math.min(1, (Date.now() - startedAt) / (total * 1000));
-      if (fill) fill.style.transform = `scaleX(${1 - p})`;
-      if (n) n.textContent = p < 1 ? `(${Math.ceil(total * (1 - p))})` : '';
-      if (p >= 1) {
-        btn.setAttribute('aria-disabled', 'false');
-        if (fill) fill.remove();
-        if (mode === 'appear' && btn.hidden) { btn.hidden = false; btn.classList.add('appear'); }
-      } else later(tick, 100);
-    };
-    tick();
-  });
+function remind(el) {
+  if (el.dataset.requireAny) { ACTIONS['sheet-done'](el); return; }
+  toast(L(el.classList.contains('a-btn') ? 'Please choose an option first.' : 'Please answer everything on this page first.'), 2400);
 }
 
 /* ---------- 15. EVENTS ---------- */
-document.addEventListener('pointerdown', e => {
-  // H1 timer starts at the first tap on Step 1
-  if (S.screen === 'r1' && !S.h1.startAbs && e.target.closest('.app')) {
-    S.h1.startAbs = nowAbs(); S.timing.enterAbs = S.h1.startAbs; save();
-  }
-}, true);
-
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-bind]');
   if (!el) return;
-  setPath(el.dataset.bind, el.value.slice(0, MAX_TEXT));
+  const max = el.maxLength > 0 ? el.maxLength : MAX_TEXT;
+  setPath(el.dataset.bind, el.value.slice(0, max));
   const c = document.querySelector(`[data-counter="${el.dataset.bind}"]`);
-  if (c) c.textContent = `${el.value.length}/${MAX_TEXT}`;
+  if (c) c.textContent = `${el.value.length}/${max}`;
+  if (el.id === 'msg-in') {
+    el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+    const sb = document.querySelector('.msg-send'); if (sb) sb.disabled = !el.value.trim();
+  }
   updateGates();
 });
 
@@ -884,12 +935,13 @@ document.addEventListener('click', e => {
   if (root.querySelector('.stage.sheet-open') && e.target.closest('.app')) { e.preventDefault(); e.stopPropagation(); return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
-  if (el.getAttribute('aria-disabled') === 'true' || el.disabled) { e.preventDefault(); return; }
+  if (el.getAttribute('aria-disabled') === 'true' || el.disabled) { e.preventDefault(); if (el.matches('[data-require],[data-require-any]')) remind(el); return; }
   ACTIONS[el.dataset.act]?.(el, el.dataset.val, e);
 });
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { const m = document.querySelector('.modal'); if (m) m.remove(); return; }
+  if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'msg-in') { e.preventDefault(); document.querySelector('.msg-send')?.click(); return; }
   if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && document.querySelector('[data-swipe-area]') && !e.target.closest('input,textarea')) {
     swipe(e.key === 'ArrowRight' ? 'next' : 'back');
   }
@@ -931,10 +983,18 @@ const ACTIONS = {
   next: () => next(),
   back: () => prev(),
   noop: () => {},
-  agree: () => { S.consent = true; if (!S.pid) S.pid = randomId(); next(); },
+  agree: () => { S.consent = true; if (!S.pid) S.pid = randomId(); if (!S.t0) S.t0 = nowAbs(); next(); },
   'set-lang': (el, val) => { chooseLang(val); next(); },
   'toast-close': () => hideToast(),
-  'app-back': () => { if (S.screen === 'add') { go('wait', -1); return; } prev(); },
+  'app-back': () => {
+    const cv = verOf(S.screen);
+    if (cv && cv.k === 'f2') {
+      const x = S.r.f2[cv.v];
+      if (x.step === 'details') { x.step = 'where'; save(); rerenderKeepScroll(); return; }
+      if (x.step === 'summary') { x.step = 'details'; S.report.editing = ''; save(); rerenderKeepScroll(); return; }
+    }
+    prev();
+  },
   pick: (el, val) => {
     const key = el.dataset.key;
     const v = el.dataset.num ? Number(val) : val;
@@ -947,7 +1007,7 @@ const ACTIONS = {
     updateGates();
   },
   scenario: () => {
-    S.scen.opens.push(SCREEN_NAMES[S.screen] || S.screen); save();
+    S.scen.opens.push(S.screen); save();
     const m = document.createElement('div');
     m.className = 'modal';
     m.innerHTML = `<section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(L('Your scenario'))}" tabindex="-1">
@@ -958,14 +1018,23 @@ const ACTIONS = {
     m.querySelector('.sheet').focus();
     renderDebug();
   },
+  'f5-skip': () => {
+    const m = /^f5v([12])$/.exec(S.screen); if (!m) return;
+    const x = S.r.f5[S.order.f5[Number(m[1]) - 1]];
+    if (x.phase === 'before') { clearTimers(); mountSheet(`f5pre${m[1]}`); }
+    else if (x.phase === 'hold') { clearTimers(); x.phase = 'after'; save(); render(); }   // answered already: skip the wait
+    else if (x.phase === 'after') next();
+  },
   'close-modal': el => el.closest('.modal')?.remove(),
 
   /* sheets */
   'sheet-toggle': () => setSheetLowered(!document.querySelector('.psheet')?.classList.contains('lowered')),
   'sheet-done': el => {
     // every question on the sheet still needs an answer: bring the next unanswered one into view
-    const missing = el.dataset.requireAny.split(',').find(k => !filled(k));
+    const lacking = el.dataset.requireAny.split(',').filter(k => !filled(k));
+    const missing = lacking[0];
     if (missing) {
+      toast(L('Please answer all the questions. {n} left.', { n: lacking.length }), 2400);
       const q = document.querySelector(`.psheet [data-key="${missing}"]`)?.closest('.q');
       if (q) { q.scrollIntoView({ behavior: 'smooth', block: 'center' }); q.classList.remove('q-missing'); void q.offsetWidth; q.classList.add('q-missing'); }
       return;
@@ -973,65 +1042,86 @@ const ACTIONS = {
     el.disabled = true;
     document.querySelector('.psheet')?.classList.add('closing');
     document.querySelector('.psheet-scrim')?.classList.add('closing');
+    const pre = /^f5pre([12])$/.exec(el.dataset.sheet || '');
+    if (pre) { later(() => { unmountSheet(); startHold(Number(pre[1])); }, 260); return; }   // F5: the time changes by itself next
     later(() => next(), 250);
   },
 
-  /* Task 1 */
-  'toggle-details': el => {
+  /* a version is done: keep the seconds from its first appearance to this tap */
+  finish: () => {
+    const cv = verOf(S.screen); if (!cv) return;
+    const x = S.r[cv.k][cv.v];
+    if (x.sec == null) x.sec = secs(nowAbs() - x.t0);
+    save(); next();
+  },
+
+  /* F1 */
+  'f1-toggle': el => {
     const body = document.getElementById('more-details');
     const open = body.hidden;
     body.hidden = !open;
     el.setAttribute('aria-expanded', String(open));
-    S.seen.r4open = open;
-    if (open) S.h1.openedDuringReport = true;
+    if (open) S.r.f1.B.open = 1;
     save();
   },
-  'add-report': (el, val) => {
-    const list = S.h1.addedDuringReport;
-    const i = list.indexOf(val); if (i >= 0) list.splice(i, 1); else list.push(val);
+  'f1-add': (el, val) => {
+    const x = S.r.f1.B; x.added = x.added || [];
+    const i = x.added.indexOf(val); if (i >= 0) x.added.splice(i, 1); else x.added.push(val);
     save();
-    el.outerHTML = detailRow(DETAIL_ITEMS.find(d => d.id === val), list, 'add-report');
+    el.outerHTML = detailRow(DETAIL_ITEMS.find(d => d.id === val), x.added, 'f1-add');
+  },
+
+  /* F2 */
+  'f2-next': () => {
+    const cv = verOf(S.screen), x = S.r.f2[cv.v];
+    const step = x.step || 'where';
+    if (step === 'where') x.step = 'details';
+    else if (step === 'details') {
+      if (cv.v === 'A') { x.step = 'done'; if (x.sec == null) x.sec = secs(nowAbs() - x.t0); }
+      else { x.step = 'summary'; x.tSum = nowAbs(); }
+    }
+    save(); rerenderKeepScroll();
   },
   'sum-edit': (el, k) => {
-    S.h2.changeTaps += 1;
-    if (k === 'location') S.h2.locationTaps += 1;
+    const x = S.r.f2.B;
+    x.taps = (x.taps || 0) + 1;
     S.report.editing = k; save(); rerenderKeepScroll();
     const inp = document.getElementById('sum-' + k);
     if (inp) { inp.focus(); const n = inp.value.length; inp.setSelectionRange(n, n); }
   },
   'sum-confirm': (el, k) => {
     const inp = document.getElementById('sum-' + k);
-    if (inp) S.report.sum[k] = inp.value.trim() || S.report.sum[k];
+    if (inp) S.report.sum[k] = inp.value.trim() || sumVal(k);
     S.report.editing = ''; save(); rerenderKeepScroll();
   },
-  'send-report': () => {
+  'f2-send': () => {
+    const x = S.r.f2.B;
     if (S.report.editing) {
       const inp = document.getElementById('sum-' + S.report.editing);
-      if (inp) S.report.sum[S.report.editing] = inp.value.trim() || S.report.sum[S.report.editing];
+      if (inp) S.report.sum[S.report.editing] = inp.value.trim() || sumVal(S.report.editing);
       S.report.editing = '';
     }
     const end = nowAbs();
-    S.h1.endAbs = end;
-    S.h1.total = S.h1.startAbs ? secs(end - S.h1.startAbs) : null;
-    const final = S.report.sum.location.trim();
-    S.h2.final = final;
-    S.h2.fixed = isRowB(final);
-    save();
-    next();
+    x.final = sumVal('location').trim();
+    x.fixed = isRowB(x.final) ? 1 : 0;
+    x.sum = secs(end - (x.tSum || end));
+    if (x.sec == null) x.sec = secs(end - x.t0);
+    save(); next();
   },
 
-  /* Task 3 */
-  'open-add': () => { S.h1.whileWaitingOpened = true; S.h1.pending = []; save(); go('add'); },
-  'add-wait': (el, val) => {
-    const list = S.h1.pending;
-    const i = list.indexOf(val); if (i >= 0) list.splice(i, 1); else list.push(val);
+  /* F4 */
+  'f4-pick': (el, val) => {
+    const x = S.r.f4.B; x.picked = x.picked || [];
+    const i = x.picked.indexOf(val); if (i >= 0) x.picked.splice(i, 1); else x.picked.push(val);
     save(); rerenderKeepScroll();
   },
-  'add-wait-done': () => {
-    S.h1.pending.forEach(x => { if (!S.h1.addedWhileWaiting.includes(x)) S.h1.addedWhileWaiting.push(x); });
-    S.h1.pending = []; save();
-    go('wait', -1);
-    toast(L('Added to your report'));
+  'f4-send': () => {
+    const x = S.r.f4.A;
+    const t = String(x.text || '').trim();
+    if (!t || x.sent) return;
+    x.sent = t; x.chars = t.length;
+    if (x.sec == null) x.sec = secs(nowAbs() - x.t0);
+    save(); render();
   },
 
   /* Submit */
@@ -1069,7 +1159,7 @@ function renderDebug() {
   if (!DEBUG) return;
   const host = document.getElementById('debug-root');
   const open = host.dataset.open === '1';
-  const all = [...FLOW, ...SIDE];
+  const all = FLOW;
   const url = formUrl();
   host.innerHTML = `<button type="button" class="dbg-toggle" id="dbg-t">DEBUG · ${esc(S.screen)}</button>
   ${open ? `<div class="dbg">
@@ -1082,7 +1172,7 @@ function renderDebug() {
   </div>` : ''}`;
   host.querySelector('#dbg-t').onclick = () => { host.dataset.open = open ? '0' : '1'; renderDebug(); };
   if (open) {
-    host.querySelector('#dbg-go').onclick = () => { const id = host.querySelector('#dbg-s').value; if (!S.pid) S.pid = randomId(); S.consent = true; go(id); };
+    host.querySelector('#dbg-go').onclick = () => { const id = host.querySelector('#dbg-s').value; if (!S.pid) S.pid = randomId(); S.consent = true; if (!S.t0) S.t0 = nowAbs(); go(id); };
     host.querySelector('#dbg-reset').onclick = () => { clearSaved(); S = freshState(); applyLang(); go('lang'); };
   }
 }
@@ -1090,10 +1180,7 @@ function renderDebug() {
 /* ---------- 17. BOOT ---------- */
 function chooseLang(lang) {
   if (!LANGS[lang]) return;
-  const changed = S.lang !== lang;
   S.lang = lang;
-  // texts typed in the report stay as they are once Part 1 has started
-  if (changed && !S.h1.startAbs) setReportTexts();
   applyLang(); save();
 }
 // ?lang=ko or ?lang=zh preselects a language and skips the language screen
@@ -1101,6 +1188,4 @@ const URL_LANG = params.get('lang');
 if (LANGS[URL_LANG] && S.screen === 'lang') { chooseLang(URL_LANG); S.screen = 'o1'; }
 if (!SCREENS[S.screen]) S.screen = 'lang';
 applyLang();
-// on reload, don't resume inside a timed interstitial — move on to its next screen
-if (SCREENS[S.screen].inter) S.screen = FLOW[FLOW.indexOf(S.screen) + 1];
 render();
