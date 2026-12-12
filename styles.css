@@ -576,6 +576,8 @@ textarea.a-input { min-height: 96px; resize: vertical; line-height: 1.4; }
 .modal .sheet .actions { margin-top: 4px; }
 .scenario .clock { margin-top: 4px; }
 
+.privacy-note { margin: -4px 0 20px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
 /* ---------- language screen ---------- */
 .lang-page .h2 { margin-bottom: 8px; }
 .lang-sub { color: var(--muted); font-size: 16px; margin: 0 0 28px; }

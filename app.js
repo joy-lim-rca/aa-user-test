@@ -749,6 +749,7 @@ SCREENS.debrief = () => {
   <h1 class="h2">${L('Thank <em>you</em>.')}</h1>
   <div class="panel"><p>${L('One detail was deliberately wrong: the summary showed Row A, but you parked in Row B. We wanted to see whether checking the summary helps people catch mistakes. This was not a test of you.')}</p></div>
   <div class="callout">${L('A Google Form will open with your answers already filled in. Please press <strong>Submit</strong> there.')}</div>
+  <p class="privacy-note">${L("Your answers are anonymous. The code (e.g. P-9247) is random and only helps us tell responses apart, together with the time and device type. We don't collect your name, email or any personal details.")}</p>
   <div class="actions" style="margin-bottom:24px">
     ${showUrl
       ? `<button type="button" class="btn btn-primary" data-act="show-url">${L('Submit results')} ${I.arrow}</button>`
