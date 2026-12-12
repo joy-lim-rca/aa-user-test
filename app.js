@@ -30,7 +30,7 @@ const STORY = {
 const SLOTS = ['16:00–17:00', '17:00–18:00', '18:00–19:00'];
 const MAX_TEXT = 300;
 const MAX_URL = 6000;
-const STORE_KEY = 'aa-living-care-test-v6';
+const STORE_KEY = 'aa-living-care-test-v7';
 const TIP = 'Tip: tap Scenario any time.';
 
 /* ---------- LANGUAGE ---------- */
@@ -88,19 +88,19 @@ function detectDevice() {
   if (/iPad|Android/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua))) return 'tablet';
   return 'desktop';
 }
-const REPORT_STEPS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
+const REPORT_STEPS = ['r1', 'r2', 'r4', 'r5', 'r6']; // r3 (safety question) was removed
 function freshState() {
   return {
-    v: 6,
+    v: 7,
     lang: null,
     pid: null,
     device: detectDevice(),
     screen: 'lang',
     dir: 1,
     consent: false,
-    about: { drive: '', brokenDown: '', cover: '', age: '' },
+    about: { drive: '', brokenDown: '', age: '' },
     report: {
-      problem: '', safe: '',
+      problem: '',
       description: 'A warning light came on, then the engine cut out.',
       firstName: 'Emma', lastName: 'Clarke', phone: '+44 7700 900123',
       more: '',
@@ -115,7 +115,7 @@ function freshState() {
     timing: { enterAbs: null },
     h1: {
       startAbs: null, endAbs: null, total: null,
-      steps: { r1: 0, r2: 0, r3: 0, r4: 0, r5: 0, r6: 0 },
+      steps: { r1: 0, r2: 0, r4: 0, r5: 0, r6: 0 },
       openedDuringReport: false, addedDuringReport: [],
       whileWaitingOpened: false, addedWhileWaiting: [], pending: [],
       effort: null, expectedEffect: '',
@@ -137,7 +137,7 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return s && s.v === 6 ? s : null;
+    return s && s.v === 7 ? s : null;
   } catch (e) { return null; }
 }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
@@ -158,7 +158,7 @@ const FLOW = [
   'o1', 'o2', 'o3', 'o4', 'o5',
   'about',
   'sA', 'sB', 'sC',
-  'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'q1',
+  'r1', 'r2', 'r4', 'r5', 'r6', 'q1',
   't2', 'q2',
   'i1', 'wait', 'q5a', 'i2', 'moved', 'q5b',
   'wrap', 'debrief',
@@ -168,7 +168,7 @@ function next() { const i = FLOW.indexOf(S.screen); go(FLOW[Math.min(i + 1, FLOW
 function prev() { const i = FLOW.indexOf(S.screen); if (i > 0) go(FLOW[i - 1], -1); }
 
 // names used in the Scenario-open log (field 12)
-const SCREEN_NAMES = { r1: 'step1', r2: 'step2', r3: 'step3', r4: 'step4', r5: 'step5', r6: 'summary', t2: 'time-choice', wait: 'waiting', add: 'add-details', moved: 'slot-moved' };
+const SCREEN_NAMES = { r1: 'step1', r2: 'step2', r4: 'step3', r5: 'step4', r6: 'summary', t2: 'time-choice', wait: 'waiting', add: 'add-details', moved: 'slot-moved' };
 
 /* ---------- 5. SMALL HELPERS ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -271,7 +271,10 @@ function rating(key, question, lo, hi) {
 function choiceQ(key, question, options) {
   const cur = getPath(key);
   return `<fieldset class="q"><legend>${esc(L(question))}</legend>
-    <div class="rc-list" role="radiogroup">${options.map(o => `<button type="button" class="rc" role="radio" data-act="pick" data-key="${key}" data-val="${esc(o)}" aria-checked="${cur === o}" aria-pressed="${cur === o}"><span class="dot" aria-hidden="true"></span><span>${esc(L(o))}</span></button>`).join('')}</div></fieldset>`;
+    <div class="rc-list" role="radiogroup">${options.map(o => {
+      const [val, label] = Array.isArray(o) ? o : [o, o];
+      return `<button type="button" class="rc" role="radio" data-act="pick" data-key="${key}" data-val="${esc(val)}" aria-checked="${cur === val}" aria-pressed="${cur === val}"><span class="dot" aria-hidden="true"></span><span>${esc(L(label))}</span></button>`;
+    }).join('')}</div></fieldset>`;
 }
 function textQ(key, label, { optional = false, rows = 3, placeholder = '' } = {}) {
   const id = 'f-' + key.replace(/\./g, '-');
@@ -392,14 +395,13 @@ SCREENS.about = () => `<main class="page ${S.dir < 0 ? 'from-left' : 'from-right
   ${topline('about')}
   <p class="eyebrow">${L('About you · 4 quick questions')}</p>
   <h1 class="h2">${L('A little <em>about you</em>')}</h1>
-  <fieldset class="q"><legend>${L('How often do you drive in the UK?')}</legend>${pills('about.drive', ['Weekly', 'Monthly', 'Rarely', 'Never'])}</fieldset>
-  <fieldset class="q"><legend>${L('Have you broken down before?')}</legend>${pills('about.brokenDown', ['Yes', 'No'])}</fieldset>
-  <fieldset class="q"><legend>${L('Are you a breakdown cover member?')}</legend>${pills('about.cover', ['AA', 'RAC', 'Green Flag', 'Other', 'None'])}</fieldset>
+  <fieldset class="q"><legend>${L('How often do you drive?')}</legend>${pills('about.drive', ['Weekly', 'Monthly', 'Rarely', 'Never'])}</fieldset>
+  <fieldset class="q"><legend>${L('Have you ever had a car breakdown, in any country?')}</legend>${pills('about.brokenDown', ['Yes', 'No'])}</fieldset>
   <fieldset class="q"><legend>${L('Your age range')}</legend>${pills('about.age', ['18–29', '30–39', '40–59', '60+'])}</fieldset>
   <div class="spacer"></div>
   <div class="nav-row">
     <button type="button" class="btn btn-ghost" data-act="back">${I.arrowL} ${L('Back')}</button>
-    ${primary('Next', 'next', { require: 'about.drive,about.brokenDown,about.cover,about.age' })}
+    ${primary('Next', 'next', { require: 'about.drive,about.brokenDown,about.age' })}
   </div>
 </main>`;
 
@@ -443,7 +445,7 @@ function appBtn(label, act, require = '') {
 }
 
 SCREENS.r1 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 5', { n: 1 })}</p>
+  <p class="step">${L('Step {n} of 4', { n: 1 })}</p>
   <h1 class="a-h1">${L("What's happened?")}</h1>
   <p class="a-sub">${L("Choose the option that fits best.")}</p>
   ${optCards('report.problem', [['Won\'t start', 'Won\'t start'], ['Flat tyre', 'Flat tyre'], ['Accident', 'Accident'], ['Other', 'Other']])}
@@ -465,19 +467,12 @@ function mapSvg() {
   </svg>`;
 }
 SCREENS.r2 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 5', { n: 2 })}</p>
+  <p class="step">${L('Step {n} of 4', { n: 2 })}</p>
   <h1 class="a-h1">${L("Where are you?")}</h1>
   <p class="a-sub">${L("We've found your location using your phone.")}</p>
   <div class="map">${mapSvg()}</div>
   <div class="loc-card"><span style="color:var(--aa-teal)">${I.pin}</span><span><span class="t">${L('Riverside Retail Park')}</span><span class="s">${L('Detected automatically')}</span></span></div>
 `, { back: true, foot: appBtn('Confirm', 'next') }));
-
-SCREENS.r3 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 5', { n: 3 })}</p>
-  <h1 class="a-h1">${L("Are you safe?")}</h1>
-  <p class="a-sub">${L("This helps us decide how quickly to reach you.")}</p>
-  ${optCards('report.safe', [['Yes', 'Yes, I\'m somewhere safe', ''], ['No', 'No, I need help now', '']])}
-`, { back: true, foot: appBtn('Continue', 'next', 'report.safe') }));
 
 function detailRow(item, addedList, act) {
   const on = addedList.includes(item.id);
@@ -488,7 +483,7 @@ function detailRow(item, addedList, act) {
 SCREENS.r4 = () => {
   const open = !!S.seen.r4open;
   return taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 5', { n: 4 })}</p>
+  <p class="step">${L('Step {n} of 4', { n: 3 })}</p>
   <h1 class="a-h1">${L("Describe what's happened to the vehicle")}</h1>
   <p class="a-sub">${L("Share what you've noticed about the issue with the vehicle. Even if you're not sure what's wrong, any extra details may help us get you back on the road quicker.")}</p>
   <label class="sr-only" for="f-desc">${L('Description')}</label>
@@ -499,7 +494,7 @@ SCREENS.r4 = () => {
 };
 
 SCREENS.r5 = () => taskStage(TASK1, appShell(`
-  <p class="step">${L('Step {n} of 5', { n: 5 })}</p>
+  <p class="step">${L('Step {n} of 4', { n: 4 })}</p>
   <h1 class="a-h1">${L("Personal details")}</h1>
   <div class="a-field"><label class="a-label" for="f-fn">${L('First name')}</label><input class="a-input" id="f-fn" data-bind="report.firstName" value="${esc(S.report.firstName)}" autocomplete="off"></div>
   <div class="a-field"><label class="a-label" for="f-ln">${L('Last name')}</label><input class="a-input" id="f-ln" data-bind="report.lastName" value="${esc(S.report.lastName)}" autocomplete="off"></div>
@@ -536,7 +531,7 @@ const EFFECT = [
 ];
 const SHEETS = {
   q1: { under: 'r6', items: () => [
-    { t: 'choice', key: 'h2.noticed', label: 'Did you notice anything wrong on the summary?', options: ['Yes', 'No', 'Not sure'] },
+    { t: 'choice', key: 'h2.noticed', label: 'Was everything on the summary correct for your situation?', options: [['No', 'Yes, all correct'], ['Yes', 'Something was wrong'], ['Not sure', 'Not sure']] }, // stored as field 11: Yes = noticed something wrong
     { t: 'rate', key: 'h1.effort', label: 'How much effort did reporting take?', ends: ['very little', 'a lot'] },
   ] },
   q2: { under: 't2', items: () => [
@@ -566,7 +561,7 @@ function sheetHtml(id) {
     </button>
     <p class="psheet-label">${L('A quick question about what you just saw.')}</p>
     ${qs}
-    <div class="psheet-foot">${primary('Continue', 'sheet-done', { require: items.map(i => i.key).join(',') })}</div>
+    <div class="psheet-foot"><button type="button" class="btn btn-primary" data-act="sheet-done" data-require-any="${items.map(i => i.key).join(',')}">${L('Continue')} ${I.arrow}</button></div>
   </section>`;
 }
 // Locks the app underneath (not tappable, Scenario button hidden).
@@ -695,7 +690,7 @@ function peekText() {
 }
 function rawFields() {
   const a = S.about, h1 = S.h1, h2 = S.h2, h3 = S.h3, w = S.h4.wait, m = S.h4.moved;
-  const steps = REPORT_STEPS.slice(0, 5).map(k => secs(h1.steps[k]).toFixed(1)).join(',');
+  const steps = REPORT_STEPS.slice(0, 4).map(k => secs(h1.steps[k]).toFixed(1)).join(',');
   const during = h1.addedDuringReport.length ? `yes · ${h1.addedDuringReport.join(', ')}` : (h1.openedDuringReport ? 'no · opened' : 'no');
   const waiting = h1.addedWhileWaiting.length ? `yes · ${h1.addedWhileWaiting.join(', ')}` : (h1.whileWaitingOpened ? 'no · opened' : 'no');
   const effect = (EFFECT.find(e => e[0] === h1.expectedEffect) || [])[1];
@@ -706,7 +701,7 @@ function rawFields() {
   return [
     `${S.pid || '—'} · ${stamp()} · ${S.device} · ${(S.lang || 'en').toUpperCase()}${DEBUG ? ' · DEBUG' : ''}`,
     ob(a.drive),
-    `${ob(a.brokenDown)} · cover: ${ob(a.cover)}`,
+    ob(a.brokenDown),
     ob(a.age),
     h1.total == null ? '—' : `total=${h1.total.toFixed(1)}; steps=${steps}; summary=${secs(h1.steps.r6).toFixed(1)}`,
     ob(h1.effort),
@@ -832,7 +827,12 @@ function render() {
   renderDebug();
 }
 
+const filled = k => { const v = getPath(k); return v !== null && v !== undefined && String(v).trim() !== ''; };
 function updateGates() {
+  document.querySelectorAll('[data-require-any]').forEach(btn => {
+    const ok = btn.dataset.requireAny.split(',').some(filled);
+    btn.disabled = !ok; btn.setAttribute('aria-disabled', String(!ok));
+  });
   document.querySelectorAll('[data-require]').forEach(btn => {
     const ok = btn.dataset.require.split(',').every(k => { const v = getPath(k); return v !== null && v !== undefined && String(v).trim() !== ''; });
     btn.disabled = !ok;
@@ -962,6 +962,13 @@ const ACTIONS = {
   /* sheets */
   'sheet-toggle': () => setSheetLowered(!document.querySelector('.psheet')?.classList.contains('lowered')),
   'sheet-done': el => {
+    // every question on the sheet still needs an answer: bring the next unanswered one into view
+    const missing = el.dataset.requireAny.split(',').find(k => !filled(k));
+    if (missing) {
+      const q = document.querySelector(`.psheet [data-key="${missing}"]`)?.closest('.q');
+      if (q) { q.scrollIntoView({ behavior: 'smooth', block: 'center' }); q.classList.remove('q-missing'); void q.offsetWidth; q.classList.add('q-missing'); }
+      return;
+    }
     el.disabled = true;
     document.querySelector('.psheet')?.classList.add('closing');
     document.querySelector('.psheet-scrim')?.classList.add('closing');

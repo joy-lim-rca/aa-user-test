@@ -13,7 +13,6 @@ No server, no build step, no cookies or analytics. Plain files:
 | `form-config.js` | **Google Form URL + 21 entry IDs.** Paste once. |
 | `app.js` | Flow, recording, Google Form link. All copy is written here in English. `STORY` (times, date, +30 min, minimum seconds) is at the top. |
 | `i18n.js` | Korean and Chinese (Simplified) translations, keyed by the exact English text. A missing key falls back to English. |
-| `ko/index.html` | Old Korean link — now redirects to `/?lang=ko`. |
 
 ## Languages
 
@@ -28,7 +27,7 @@ The first screen asks for a language: **English / 한국어 / 中文**. Everythi
 ## Flow
 
 Language → Opening slides 1–5 (swipe or Back/Next) → About you → Scenario A/B/C (Start locked 10 s) →
-Part 1 report (Steps 1–5, summary with planted **Row A**) → sheet →
+Part 1 report (Steps 1–4, summary with planted **Row A**) → sheet →
 Part 2 time choice → sheet →
 "15 minutes later… 14:30" → waiting screen (Next after 5 s; *Add more details* works here) → sheet →
 "It's 15:00…" → slot-moved screen (Next after 5 s) → sheet →
@@ -78,7 +77,7 @@ Or by hand:
 | 8 | H1 added details while waiting | Short answer |
 | 9 | H1 expected arrival if details added | Short answer |
 | 10 | H2 location fixed | Short answer |
-| 11 | H2 noticed something wrong | Short answer |
+| 11 | H2 noticed something wrong | Short answer (asked as “Was everything on the summary correct?”: Something was wrong → Yes, All correct → No) |
 | 12 | Scenario opened | Short answer |
 | 13 | H3 slot chosen | Short answer |
 | 14 | H3 seconds to decide | Short answer |
@@ -102,8 +101,8 @@ Until the form is connected, participants see "Form not connected — use Copy m
 | # | Example | How |
 |---|---|---|
 | 1 | `P-7K2Q · 2026-12-12 14:03 · mobile` | ID made when they tap **I agree**; local time; device from the browser |
-| 3 | `Yes · cover: AA` | broken down before, plus cover membership (no field of its own) |
-| 5 | `total=87.3; steps=4.1,6.2,3.0,9.8,5.5; summary=21.4` | `performance.now()`, first tap on Step 1 → **Send report**. Time on each step adds up if they go back |
+| 3 | `Yes` | ever had a car breakdown, in any country |
+| 5 | `total=87.3; steps=4.1,6.2,9.8,5.5; summary=21.4` | `performance.now()`, first tap on Step 1 → **Send report**. Time on each step adds up if they go back |
 | 7 / 8 | `yes · Photo` / `no · opened` / `no` | during report: the collapsible; while waiting: the *Add more details* screen |
 | 9 | `Sooner` / `Later` / `No change` / `Not sure` / `n.a.` | asked only if they added something while waiting |
 | 10 | `yes · "Riverside Retail Park, Row B" · Change taps 2 (location 1) · 21.4s` | **yes** if the final location says Row B (and not Row A) |

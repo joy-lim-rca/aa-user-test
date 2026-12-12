@@ -555,7 +555,9 @@ textarea.a-input { min-height: 96px; resize: vertical; line-height: 1.4; }
 .psheet.settled { animation: none; }
 .psheet.settled.closing { transform: translateY(100%); }
 .psheet-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #66665F; margin: 0 0 14px; }
-.psheet .q { margin: 0 0 18px; }
+.psheet .q { margin: 0 0 18px; scroll-margin: 24px; }
+.psheet .q.q-missing legend { animation: qMissing 1.2s ease; }
+@keyframes qMissing { 0%, 60% { color: #C8102E; } 100% { color: inherit; } }
 .psheet .q legend { font-size: 17px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 10px; color: #111; }
 .psheet .rc-list { gap: 8px; }
 .psheet .rc { min-height: 46px; padding: 9px 14px; font-size: 15px; border-radius: 12px; }

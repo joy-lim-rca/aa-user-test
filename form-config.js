@@ -5,7 +5,7 @@ const FORM_CONFIG = {
   entries: [
     'entry.575348913', // 1  Participant ID · timestamp · device · language
     'entry.489863058', // 2  Drive frequency
-    'entry.299864858', // 3  Broken down before (+ cover)
+    'entry.299864858', // 3  Broken down before
     'entry.997819506', // 4  Age range
     'entry.873404064', // 5  H1 report time
     'entry.227187224', // 6  H1 effort (1–5)
