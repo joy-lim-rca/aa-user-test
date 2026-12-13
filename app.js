@@ -18,7 +18,7 @@ const STORY = {
     bWin: '14:50–15:20', bWinAfter: '15:20–15:50',
     nextBefore: '14:30', nextAfter: '14:50',
   },
-  preSheetSeconds: 4,      // F5: how long they look at the first state before the first question
+  preSheetSeconds: 10,     // F5: how long they look at the first state before the first question
   changeAfterSeconds: 8,   // F5: seconds after that question until the time changes
   afterChangeSeconds: 3,   // F5: minimum time on the changed screen; then they tap Next
   doneScreenMs: 2500,      // F2 version A: "Your report has been completed!"
@@ -107,7 +107,9 @@ function load() {
 }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
 function clearSaved() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} }
-let S = load() || freshState();
+// Every visit starts from the very beginning (nothing is resumed), so repeat testers on the same device get a clean run.
+clearSaved();
+let S = freshState();
 
 function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), S); }
 function setPath(path, val) {
@@ -275,7 +277,7 @@ SCREENS.lang = () => `<main class="page lang-page">
 </main>`;
 
 SCREENS.o1 = () => slide({
-  stage: 'intro', group: [1, 5],
+  stage: 'intro', group: [1, 6],
   body: `<div class="ill-row">${tile(ILL.hello)}</div>
     <h1 class="h2">${L('Hello!')}</h1>
     <p class="slide-text">${L('We are service design students at the Royal College of Art. There are no right or wrong answers, and honest criticism is the most helpful thing you can give us.')}</p>
@@ -287,7 +289,7 @@ SCREENS.o1 = () => slide({
 });
 
 SCREENS.o2 = () => slide({
-  stage: 'intro', group: [2, 5],
+  stage: 'intro', group: [2, 6],
   body: `<h1 class="h2">${L('What is the AA?')}</h1>
     <p class="slide-text">${L('The AA is the UK\'s biggest roadside breakdown service. When a member\'s car breaks down, they report it by phone or app, wait, and a patrol comes to help.')}</p>
     <ol class="strip" aria-label="${esc(L('How it works'))}">
@@ -611,7 +613,7 @@ const f5Left = () => Math.max(0, Math.ceil((f5End - nowAbs()) / 1000));
 function f5Dock(x) {
   const hold = x.phase === 'hold', after = x.phase === 'after';
   return `<div class="dock"><p>${L(hold ? 'Take your time to look at the screen.' : after ? 'Look at what has changed. Tap Next when you are ready.' : 'Take a look at the screen.')}</p>
-    <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip" ${after ? 'disabled' : ''}>${L('Next')} · <span class="cd">${L('{n}s', { n: f5Left() })}</span></button></div>`;
+    <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip" ${after ? 'disabled' : ''}>${L('Next')}</button></div>`;   // no number shown; f5Count/f5Left still drive the timing
 }
 function f5Tick(id) {
   if (id !== f5TickId) return;
