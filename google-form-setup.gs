@@ -1,6 +1,6 @@
 /**
- * Creates the Google Form for the Living Care Case user test (21 questions, in order),
- * links it to a new Google Sheet, and prints a pre-filled link (1…21) for form-config.js.
+ * Creates the Google Form for the Living Care Case user test (11 questions, in order),
+ * links it to a new Google Sheet, and prints a pre-filled link (1…11) for form-config.js.
  *
  * How to use:
  * 1. Go to https://script.google.com → New project.
@@ -10,29 +10,19 @@
  */
 function createForm() {
   const titles = [
-    'Participant ID',
+    'Participant ID · timestamp · device · language',
     'Drive frequency',
-    'Broken down before',
+    'Ever had a car breakdown',
     'Age range',
-    'H1 report time',
-    'H1 effort (1–5)',
-    'H1 added details during report',
-    'H1 added details while waiting',
-    'H1 expected arrival if details added',
-    'H2 location fixed',
-    'H2 noticed something wrong',
-    'Scenario opened',
-    'H3 slot chosen',
-    'H3 seconds to decide',
-    'H3 confidence (1–5)',
-    'H4 waiting: what they would do',
-    'H4 moved: reason chosen',
-    'H4 moved: what they would do',
-    'H4 moved: acceptable (1–5)',
-    'One thing to change',      // paragraph
-    'Question sheet lowered',
+    'F1 · Adaptive reporting',
+    'F2 · Mutual understanding',
+    'F3 · Give waiting back',
+    'F4 · Shared care',
+    'F5 · Dual-clock + transparent status',
+    'One thing to change',
+    'Meta (scenario opens · sheet lowered · total minutes)',
   ];
-  const PARAGRAPH = 19; // 0-based index of "One thing to change"
+  const PARAGRAPH = 9; // 0-based index of "One thing to change"
 
   const form = FormApp.create('Living Care Case – user test results');
   form.setDescription('Filled in automatically by the test website. Participants only need to press Submit.');
