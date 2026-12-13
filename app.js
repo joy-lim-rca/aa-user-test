@@ -608,20 +608,11 @@ function scnSituation(k) {
 }
 const scnStrip = k => `<button type="button" class="scn-strip" data-act="strip-toggle" aria-expanded="${innerHeight > 700}"><span class="scn-strip-k">${L('Scenario')}</span><span class="scn-strip-t">${esc(L(scnSituation(k)))} ${esc(L(SCN[k][1]))}</span><span class="scn-strip-m"><span class="m-open">${L('Read all')}</span><span class="m-close">${L('Hide')}</span></span></button>`;
 const taskInfo = (k, n) => ({ kicker: L('Part {n} of 5', { n: fnNum(k) }), title: L('Version {v}', { v: n }), n, strip: scnStrip(k) });
-let f5End = 0, f5TickId = 0;
-const f5Left = () => Math.max(0, Math.ceil((f5End - nowAbs()) / 1000));
 function f5Dock(x) {
   const hold = x.phase === 'hold', after = x.phase === 'after';
   return `<div class="dock"><p>${L(hold ? 'Take your time to look at the screen.' : after ? 'Look at what has changed. Tap Next when you are ready.' : 'Take a look at the screen.')}</p>
     <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip" ${after ? 'disabled' : ''}>${L('Next')}</button></div>`;   // no number shown; f5Count/f5Left still drive the timing
 }
-function f5Tick(id) {
-  if (id !== f5TickId) return;
-  const el = document.querySelector('#f5-next .cd'); if (!el) return;
-  el.textContent = L('{n}s', { n: f5Left() });
-  later(() => f5Tick(id), 250);
-}
-function f5Count(sec) { f5End = nowAbs() + sec * 1000; f5Tick(++f5TickId); }
 function versionScreen(k, n) {
   const v = S.order[k][n - 1];
   const dock = k === 'f5' ? f5Dock(S.r.f5[v]) : '';
@@ -907,12 +898,10 @@ function onEnter() {
   if (k === 'f4' && v === 'A' && x.sent) later(() => next(), STORY.sentScreenMs);
   if (k === 'f5') {
     if (!x.phase) { x.phase = 'before'; save(); }
-    if (x.phase === 'before') f5Count(STORY.preSheetSeconds);
     if (x.phase === 'before') later(() => { if (S.screen === `f5v${n}` && !document.querySelector('.psheet')) mountSheet(`f5pre${n}`); }, STORY.preSheetSeconds * 1000);
     else if (x.phase === 'hold') startHold(n);
     else if (x.phase === 'after') {
       // stays on screen until they tap Next (after a short minimum, so the change can be noticed)
-      f5Count(STORY.afterChangeSeconds);
       later(() => { const b = document.getElementById('f5-next'); if (b) { b.disabled = false; b.textContent = L('Next'); } }, STORY.afterChangeSeconds * 1000);
     }
   }
@@ -922,7 +911,6 @@ function startHold(n) {
   const x = S.r.f5[S.order.f5[n - 1]];
   x.phase = 'hold'; save();
   const dock = document.querySelector('.dock'); if (dock) dock.outerHTML = f5Dock(x);
-  f5Count(STORY.changeAfterSeconds);
   later(() => { x.phase = 'after'; save(); render(); }, STORY.changeAfterSeconds * 1000);
 }
 
