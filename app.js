@@ -20,7 +20,7 @@ const STORY = {
   },
   preSheetSeconds: 4,      // F5: how long they look at the first state before the first question
   changeAfterSeconds: 8,   // F5: seconds after that question until the time changes
-  afterChangeSeconds: 3,   // F5: how long the changed screen is shown before its questions
+  afterChangeSeconds: 3,   // F5: minimum time on the changed screen; then they tap Next
   doneScreenMs: 2500,      // F2 version A: "Your report has been completed!"
   sentScreenMs: 1500,      // F4 version A: how long the sent message stays visible
   tipMs: 4000,
@@ -28,7 +28,7 @@ const STORY = {
 const MAX_TEXT = 300;
 const MAX_URL = 1800;
 const STORE_KEY = 'aa-living-care-test-v8';
-const TIP = 'Tip: tap Scenario any time.';
+const TIP = 'Tip: tap the scenario bar to read it in full.';
 
 /* ---------- LANGUAGE ---------- */
 // Copy is written in English in this file; I18N (i18n.js) maps each English string to Korean / Chinese.
@@ -120,7 +120,7 @@ const secs = ms => Math.round(ms / 100) / 10;
 /* ---------- 4. FLOW ---------- */
 // Per function k (f1…f5): scenario → Version 1 → questions → Version 2 → questions → preference.
 const FLOW = ['lang', 'o1', 'o2', 'o3', 'o3b', 'o4', 'o5', 'about'];
-FNS.forEach(k => FLOW.push(k + 's', k + 'v1', k + 'q1', k + 'v2', k + 'q2'));
+FNS.forEach(k => FLOW.push(k + 's', k + 'i1', k + 'v1', k + 'q1', k + 'i2', k + 'v2', k + 'q2'));
 FLOW.push('wrap', 'debrief');
 function next() { const i = FLOW.indexOf(S.screen); go(FLOW[Math.min(i + 1, FLOW.length - 1)], 1); }
 function prev() { const i = FLOW.indexOf(S.screen); if (i > 0) go(FLOW[i - 1], -1); }
@@ -240,9 +240,9 @@ function appShell(body, { clock = STORY.appClock, foot = '', back = false } = {}
   </div>`;
 }
 function taskStage(task, appHtml, dock = '') {
-  return `<div class="stage">
-    <div class="taskbar"><div class="task-name"><b>${task.kicker}</b>${task.title}</div>
-      <button type="button" class="scn-btn" data-act="scenario" aria-label="${esc(L('Open the scenario'))}">${I.scenario} ${L('Scenario')}</button></div>
+  return `<div class="stage ${task.n ? 'ver-' + task.n : ''}">
+    <div class="taskbar"><div class="task-name"><b>${task.kicker}</b><span class="ver-pill">${task.title}</span></div></div>
+    ${task.strip || ''}
     <div class="phone">${appHtml}</div>
     ${dock}
   </div>`;
@@ -361,7 +361,7 @@ const SCN = {
   f4: ["You've had a minor accident. You're safe, but you were meant to pick up your child from school at 15:30.", "Get your partner to pick them up. Tell them what's happening and when help will arrive."],
   f5: ["You've pulled over on the hard shoulder and you're safe. The AA has given you an arrival time.", "Wait for the patrol, and use the app the way you normally would."],
 };
-const scnHtml = k => `<div class="scn-block"><p class="scn-k">${L('The situation')}</p><p class="slide-text big">${L(SCN[k][0])}</p>
+const scnHtml = k => `<div class="scn-block"><p class="scn-k">${L('The situation')}</p><p class="slide-text big">${L(scnSituation(k))}</p>
   <p class="scn-k">${L('Your task')}</p><p class="slide-text big">${L(SCN[k][1])}</p></div>`;
 const SCN_ILL = { f1: 'carWarn', f2: 'carWarn', f3: 'clock', f4: 'person', f5: 'van' };
 function scenarioPage(k) {
@@ -371,7 +371,7 @@ function scenarioPage(k) {
   <div class="ill-row">${tile(ILL[SCN_ILL[k]])}</div>
   <h1 class="h2">${L('Your scenario')}</h1>
   ${scnHtml(k)}
-  <p class="slide-text muted-note">${L('You will try this task in two versions. They differ in small ways, so notice what feels different. You can read this again any time with the yellow <strong>Scenario</strong> button.')}</p>
+  <p class="slide-text muted-note">${L('You will try this task in two versions. They differ in small ways, so notice what feels different. The scenario stays in the bar at the top of the screen. Tap it to read it in full.')}</p>
   <div class="spacer"></div>
   <div class="nav-row">
     <button type="button" class="btn btn-ghost" data-act="back">${I.arrowL} ${L('Back')}</button>
@@ -438,12 +438,12 @@ APP.f1 = (v, n) => {
   <label class="sr-only" for="f-desc">${L('Description')}</label>`;
   if (v === 'A') {
     return appShell(`${head}
-  <textarea class="a-input a-field" id="f-desc" rows="5" maxlength="${MAX_TEXT}" data-bind="r.f1.A.text">${esc(x.text || '')}</textarea>`,
+  <textarea class="a-input a-field f1-ta" id="f-desc" rows="3" maxlength="${MAX_TEXT}" data-bind="r.f1.A.text">${esc(x.text || '')}</textarea>`,
     { back: n === 1, foot: appBtn('Confirm problem details', 'finish') });
   }
   const open = !!x.open, added = x.added || [];
   return appShell(`${head}
-  <textarea class="a-input a-field" id="f-desc" rows="5" maxlength="${MAX_TEXT}" data-bind="r.f1.B.text">${esc(x.text ?? L('A warning light came on, then the engine cut out.'))}</textarea>
+  <textarea class="a-input a-field f1-ta" id="f-desc" rows="3" maxlength="${MAX_TEXT}" data-bind="r.f1.B.text">${esc(x.text ?? L('A warning light came on, then the engine cut out.'))}</textarea>
   <p class="a-hint">${L('Got a moment? A little more detail could help')}</p>
   <button type="button" class="collapse-btn" data-act="f1-toggle" aria-expanded="${open}" aria-controls="more-details">${L('Add more details (optional)')} ${I.down}</button>
   <div class="collapse-body" id="more-details" ${open ? '' : 'hidden'}>${DETAIL_ITEMS.map(it => detailRow(it, added, 'f1-add')).join('')}</div>`,
@@ -510,7 +510,7 @@ APP.f3 = (v, n) => v === 'A'
 
 /* F4 · Shared care */
 const CONTACTS = [
-  { id: 'jamie', name: 'Jamie', rel: 'Son', tel: '+44 776503789', ini: 'J' },
+  { id: 'alex', name: 'Alex', rel: 'Partner', tel: '+44 7700 900456', ini: 'A' },
   { id: 'priya', name: 'Priya', rel: 'Friend', tel: '+44 798457892', ini: 'P' },
 ];
 function msgApp(x) {
@@ -552,19 +552,20 @@ function f5Map() {
     <rect x="168" y="62" width="34" height="22" rx="5" fill="#FFD300"/><text x="185" y="77" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" fill="#111">You</text>
   </svg>`;
 }
-function f5A(after) {
+const updTag = after => after ? `<span class="upd-tag">${L('Updated')}</span>` : '';
+function f5A(after, back) {
   const f = STORY.f5;
   const updates = after ? [[f.clockAfter, L('Your estimated arrival time is now {t}.', { t: f.aEtaAfter })], ['14:05', L(GOOD_AFTERNOON)]] : [['14:05', L(GOOD_AFTERNOON)]];
   return appShell(`
   <h1 class="a-h1" style="font-size:17px;margin-bottom:12px">${L('Track rescue')}</h1>
   <div class="a-map">${f5Map()}</div>
-  <div class="eta-card ${after ? 'flash' : ''}"><p>${L('Estimated arrival')}</p><p class="t">${after ? f.aEtaAfter : f.aEta}</p></div>
+  <div class="eta-card ${after ? 'chg' : ''}">${updTag(after)}<p>${L('Estimated arrival')}</p><p class="t">${after ? f.aEtaAfter : f.aEta}</p></div>
   <p class="a-fine">${L('Please note, our estimated arrival time may change.')}</p>
   <div class="latest-head"><h3>${L('Latest updates')}</h3><span class="live">${L('LIVE')}</span></div>
-  ${updates.map(([t, txt]) => `<div class="update"><span class="time-chip">${t}</span><p class="b">${txt}</p></div>`).join('')}`,
-  { clock: after ? f.clockAfter : f.clock });
+  ${updates.map(([t, txt], i) => `<div class="update ${after && i === 0 ? 'chg' : ''}">${after && i === 0 ? updTag(true) : ''}<span class="time-chip">${t}</span><p class="b">${txt}</p></div>`).join('')}`,
+  { clock: after ? f.clockAfter : f.clock, back });
 }
-function f5B(after) {
+function f5B(after, back) {
   const f = STORY.f5;
   const win = after ? f.bWinAfter : f.bWin;
   const nextUp = after ? f.nextAfter : f.nextBefore;
@@ -578,31 +579,39 @@ function f5B(after) {
   ];
   return appShell(`
     <h1 class="a-h1" style="font-size:17px;margin-bottom:12px">${L('Track rescue')}</h1>
-    <div class="track-card ${after ? 'flash' : ''}">
+    <div class="track-card ${after ? 'chg' : ''}">${updTag(after)}
       <div class="date">${L(f.date)}</div>
       <div class="win">${win}</div>
       <span class="van">${I.van}</span>
       <ol class="prog"><li class="done">${L('Reported')}</li><li>${L('Assigned')}</li><li>${L('Getting ready')}</li><li>${L('Arrived')}</li></ol>
     </div>
-    <div class="next-up"><div class="k">${L('Next update')}<span>${nextUp}</span></div><p>${L('We\'ll update you by then, even if nothing changes.')}</p></div>
+    <div class="next-up ${after ? 'chg' : ''}">${updTag(after)}<div class="k">${L('Next update')}<span>${nextUp}</span></div><p>${L('We\'ll update you by then, even if nothing changes.')}</p></div>
     <div class="latest-head"><h3>${L('Latest update')}</h3><span class="all">${L('All')} ${I.down}</span></div>
-    <div class="update"><span class="now-chip">${L('Now')}</span><div><span class="t">${latest.t}</span><p class="b">${latest.b}</p></div></div>
+    <div class="update ${after ? 'chg' : ''}">${updTag(after)}<span class="now-chip">${L('Now')}</span><div><span class="t">${latest.t}</span><p class="b">${latest.b}</p></div></div>
     <div class="rows">${rows.map(([ic, t, s]) => `<button type="button" class="row" data-act="noop"><span class="ic">${ic}</span><span class="tx"><span class="t">${L(t)}</span><span class="s">${L(s)}</span></span><span class="end">${I.chev}</span></button>`).join('')}</div>`,
-  { clock: after ? f.clockAfter : f.clock });
+  { clock: after ? f.clockAfter : f.clock, back });
 }
-APP.f5 = v => {
+APP.f5 = (v, n) => {
   const after = rx('f5', v).phase === 'after';
-  return v === 'A' ? f5A(after) : f5B(after);
+  const back = n === 1 && !after && rx('f5', v).phase !== 'hold';   // no way back once the time has started to change
+  return v === 'A' ? f5A(after, back) : f5B(after, back);
 };
 
 /* the screens: scenario page, Version 1/2, preference */
-const taskInfo = (k, n) => ({ kicker: L('Part {n} of 5', { n: fnNum(k) }), title: L('Version {v}', { v: n }) });
+// The scenario stays pinned above the app. In F5 it moves on once the time has changed.
+function scnSituation(k) {
+  const m = /^f5[vq]([12])$/.exec(S.screen);
+  if (k === 'f5' && m && S.r.f5[S.order.f5[Number(m[1]) - 1]].phase === 'after') return 'Time has passed and you are still waiting for the patrol.';
+  return SCN[k][0];
+}
+const scnStrip = k => `<button type="button" class="scn-strip" data-act="strip-toggle" aria-expanded="${innerHeight > 700}"><span class="scn-strip-k">${L('Scenario')}</span><span class="scn-strip-t">${esc(L(scnSituation(k)))} ${esc(L(SCN[k][1]))}</span><span class="scn-strip-m"><span class="m-open">${L('Read all')}</span><span class="m-close">${L('Hide')}</span></span></button>`;
+const taskInfo = (k, n) => ({ kicker: L('Part {n} of 5', { n: fnNum(k) }), title: L('Version {v}', { v: n }), n, strip: scnStrip(k) });
 let f5End = 0, f5TickId = 0;
 const f5Left = () => Math.max(0, Math.ceil((f5End - nowAbs()) / 1000));
 function f5Dock(x) {
-  const hold = x.phase === 'hold';
-  return `<div class="dock"><p>${L(hold ? 'Take your time to look at the screen.' : 'Take a look at the screen.')}</p>
-    <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip">${L('Next')} · <span class="cd">${L('{n}s', { n: f5Left() })}</span></button></div>`;
+  const hold = x.phase === 'hold', after = x.phase === 'after';
+  return `<div class="dock"><p>${L(hold ? 'Take your time to look at the screen.' : after ? 'Look at what has changed. Tap Next when you are ready.' : 'Take a look at the screen.')}</p>
+    <button type="button" class="btn btn-primary" id="f5-next" data-act="f5-skip" ${after ? 'disabled' : ''}>${L('Next')} · <span class="cd">${L('{n}s', { n: f5Left() })}</span></button></div>`;
 }
 function f5Tick(id) {
   if (id !== f5TickId) return;
@@ -616,8 +625,24 @@ function versionScreen(k, n) {
   const dock = k === 'f5' ? f5Dock(S.r.f5[v]) : '';
   return taskStage(taskInfo(k, n), APP[k](v, n), dock);
 }
+function dividerPage(k, n) {
+  const first = n === 1;
+  return `<main class="page ver-intro ver-${n} ${S.dir < 0 ? 'from-left' : 'from-right'}">
+  ${topline(k)}
+  <p class="eyebrow">${L('Part {n} of 5', { n: fnNum(k) })}</p>
+  <div class="ver-card"><span class="ver-num" aria-hidden="true">${n}</span><h1>${L('Version {v}', { v: n })}</h1></div>
+  <p class="slide-text big">${L(first ? 'Try the task with this first version.' : 'Now do the same task again with the second version.')}</p>
+  <p class="slide-text muted-note">${L(first ? 'Look at what you see and how it feels to use.' : 'Notice what is different from Version 1.')}</p>
+  <div class="spacer"></div>
+  <div class="nav-row">
+    ${first ? `<button type="button" class="btn btn-ghost" data-act="back">${I.arrowL} ${L('Back')}</button>` : ''}
+    <button type="button" class="btn btn-primary" data-act="next">${L('Start')} ${I.arrow}</button>
+  </div>
+</main>`;
+}
 FNS.forEach(k => {
   const num = fnNum(k);
+  [1, 2].forEach(n => { SCREENS[`${k}i${n}`] = () => dividerPage(k, n); });
   SCREENS[k + 's'] = () => scenarioPage(k);
   [1, 2].forEach(n => { SCREENS[`${k}v${n}`] = () => versionScreen(k, n); });
 });
@@ -852,7 +877,6 @@ function go(id, dir = 1) {
   render();
   window.scrollTo(0, 0);
   if (id === 'f1v1' && !S.seen.tip1) { S.seen.tip1 = true; save(); later(() => toast(L(TIP), STORY.tipMs, true), 400); }
-  if (/^f[1-5]v2$/.test(id)) later(() => toast(L('Version 2: the same task again.'), 2600), 500);
 }
 
 function render() {
@@ -884,7 +908,11 @@ function onEnter() {
     if (x.phase === 'before') f5Count(STORY.preSheetSeconds);
     if (x.phase === 'before') later(() => { if (S.screen === `f5v${n}` && !document.querySelector('.psheet')) mountSheet(`f5pre${n}`); }, STORY.preSheetSeconds * 1000);
     else if (x.phase === 'hold') startHold(n);
-    else if (x.phase === 'after') { f5Count(STORY.afterChangeSeconds); later(() => next(), STORY.afterChangeSeconds * 1000); }
+    else if (x.phase === 'after') {
+      // stays on screen until they tap Next (after a short minimum, so the change can be noticed)
+      f5Count(STORY.afterChangeSeconds);
+      later(() => { const b = document.getElementById('f5-next'); if (b) { b.disabled = false; b.textContent = L('Next'); } }, STORY.afterChangeSeconds * 1000);
+    }
   }
 }
 // F5: after the first question, the time changes by itself (and the screen is redrawn in place).
@@ -1025,6 +1053,11 @@ const ACTIONS = {
     else if (x.phase === 'hold') { clearTimers(); x.phase = 'after'; save(); render(); }   // answered already: skip the wait
     else if (x.phase === 'after') next();
   },
+  'strip-toggle': el => {
+    const open = el.getAttribute('aria-expanded') !== 'true';
+    S.scen.opens.push(S.screen); save();   // counts taps on the bar (expand or hide)
+    el.setAttribute('aria-expanded', String(open));
+  },
   'close-modal': el => el.closest('.modal')?.remove(),
 
   /* sheets */
@@ -1061,7 +1094,7 @@ const ACTIONS = {
     const open = body.hidden;
     body.hidden = !open;
     el.setAttribute('aria-expanded', String(open));
-    if (open) S.r.f1.B.open = 1;
+    if (open) { S.r.f1.B.open = 1; setTimeout(() => body.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); }
     save();
   },
   'f1-add': (el, val) => {

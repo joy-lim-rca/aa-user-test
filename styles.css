@@ -698,3 +698,73 @@ html:is([lang="ko"], [lang="zh-Hans"]) :is(.eyebrow, .topline, .psheet-label, .f
 .dock .btn[disabled] { opacity: .55; }
 /* while the questions are open, show reminders at the top so they don't cover the answers */
 body:has(.stage.sheet-open) #toast { bottom: auto; top: 76px; }
+
+/* F1: keep "Add more details" visible without scrolling on small phones */
+.f1-ta { min-height: 84px; margin-bottom: 8px; }
+.a-hint { margin: 10px 0 8px; }
+@media (max-height: 760px) {
+  .app-body { padding-top: 12px; }
+  .app .step { margin-bottom: 8px; }
+  .app .a-h1 { font-size: 20px; }
+  .app .a-sub { margin-bottom: 12px; font-size: 14px; }
+  .app-foot { padding: 8px 20px 12px; }
+  .app-foot .link-btn { margin-top: 4px; min-height: 36px; }
+}
+
+/* Version 1 / Version 2 are told apart by colour (by position only, never by which design it is) */
+:root { --v1: #5CC8FF; --v2: #FF9A55; }
+.stage.ver-1 { --vc: var(--v1); } .stage.ver-2 { --vc: var(--v2); }
+.ver-pill { display: inline-block; margin-top: 3px; padding: 3px 11px; border-radius: 999px; background: var(--vc, transparent); color: #111; font-weight: 700; font-size: 14px; }
+.stage.ver-1 .phone, .stage.ver-2 .phone { box-shadow: inset 0 0 0 4px var(--vc); }
+.stage.ver-1 .taskbar, .stage.ver-2 .taskbar { border-bottom: 0; }
+/* pinned scenario */
+.scn-strip { flex: none; width: 100%; max-width: 430px; display: flex; align-items: flex-start; gap: 10px; text-align: left;
+  padding: 8px 16px 9px; background: var(--surface-2); border: 0; border-top: 3px solid var(--vc, var(--line)); color: var(--text); font: inherit; }
+.scn-strip-k { flex: none; margin-top: 2px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.scn-strip-t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: #DDE3E6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scn-strip[aria-expanded="true"] .scn-strip-t { -webkit-line-clamp: unset; display: block; }
+.scn-strip-m { flex: none; color: var(--muted); display: grid; place-items: center; transition: transform .2s; }
+.scn-strip[aria-expanded="true"] .scn-strip-m { transform: rotate(180deg); }
+@media (min-width: 600px) and (min-height: 640px) { .scn-strip { max-width: 410px; } }
+/* divider page between versions */
+.ver-card { margin: 14px 0 18px; padding: 34px 22px; border-radius: 24px; background: var(--v1); color: #111; display: flex; align-items: center; gap: 18px; }
+.ver-2 .ver-card { background: var(--v2); }
+.ver-card h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; line-height: 1.05; font-weight: 700; }
+.ver-num { flex: none; width: 64px; height: 64px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; font-size: 34px; font-weight: 700; }
+@media (max-height: 700px) {
+  .taskbar { padding-top: 6px; padding-bottom: 6px; }
+  .scn-btn { min-height: 40px; }
+  .scn-strip { padding-top: 5px; padding-bottom: 6px; }
+  .f1-ta { min-height: 64px; margin-bottom: 4px; }
+  .a-hint { margin: 6px 0 6px; }
+  .app .step { display: none; }
+}
+
+/* F5: what changed stays highlighted until they move on (same for both versions) */
+.chg { position: relative; outline: 3px solid var(--aa-yellow); outline-offset: 2px; border-radius: 10px; animation: chgPulse 1.4s ease-out 2; }
+.upd-tag { position: absolute; top: -11px; right: 10px; z-index: 2; background: var(--aa-yellow); color: #111; font-family: var(--font-app-head); font-weight: 800; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; }
+.update.chg { padding: 10px 8px; margin-top: 12px; }
+@keyframes chgPulse { 0% { outline-color: transparent; } 30% { outline-color: var(--aa-yellow); outline-width: 6px; } 100% { outline-color: var(--aa-yellow); } }
+
+/* v6g: bolder version header + easier-to-read scenario bar */
+.stage.ver-1 .taskbar, .stage.ver-2 .taskbar { background: var(--vc); color: #111; padding: max(10px, env(safe-area-inset-top)) 16px 10px; justify-content: flex-start; }
+.stage.ver-1 .taskbar .task-name, .stage.ver-2 .taskbar .task-name { display: flex; align-items: baseline; gap: 12px; width: 100%; }
+.stage.ver-1 .taskbar .task-name b, .stage.ver-2 .taskbar .task-name b { order: 2; margin-left: auto; color: rgba(0,0,0,.65); font-size: 11.5px; }
+.stage .ver-pill { order: 1; margin: 0; padding: 0; background: none; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #111; }
+.scn-strip { border-top: 0; padding: 10px 16px 11px; background: #1B272D; align-items: center; gap: 12px; }
+.scn-strip-k { margin: 0; padding: 4px 9px; border-radius: 6px; background: var(--accent); color: #111; font-family: var(--font-ui); font-weight: 700; font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+.scn-strip-t { font-size: 15px; line-height: 1.4; color: #fff; -webkit-line-clamp: 3; }
+.scn-strip-m { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; }
+@media (max-height: 700px) {
+  .stage .ver-pill { font-size: 19px; }
+  .stage.ver-1 .taskbar, .stage.ver-2 .taskbar { padding-top: 6px; padding-bottom: 6px; }
+  .scn-strip { padding: 6px 16px 7px; }
+  .scn-strip-t { font-size: 13.5px; line-height: 1.3; -webkit-line-clamp: 2; }
+  .scn-strip-m { width: 26px; height: 26px; }
+}
+
+/* scenario bar: a word instead of an arrow */
+.scn-strip-m, .scn-strip[aria-expanded="true"] .scn-strip-m { width: auto; height: auto; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; transform: none; }
+.scn-strip-m .m-close, .scn-strip[aria-expanded="true"] .scn-strip-m .m-open { display: none; }
+.scn-strip[aria-expanded="true"] .scn-strip-m .m-close { display: inline; }
+@media (max-height: 700px) { .scn-strip-m { width: auto; height: auto; padding: 4px 9px; font-size: 12px; } }
